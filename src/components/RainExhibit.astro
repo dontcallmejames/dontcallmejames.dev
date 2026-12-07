@@ -64,10 +64,31 @@ const poster = preview.poster;
   for (const root of document.querySelectorAll<HTMLElement>('[data-rain-exhibit]')) {
     const tryBtn = root.querySelector<HTMLButtonElement>('[data-rain-try]');
     if (!tryBtn) continue;
+    const status = root.querySelector<HTMLElement>('[data-rain-status]');
+    let loading = false;
     tryBtn.hidden = false;
     tryBtn.addEventListener('click', async () => {
-      const { startRain } = await import('../scripts/rain-exhibit');
-      startRain(root);
+      if (loading) return;
+      loading = true;
+      let mod: typeof import('../scripts/rain-exhibit');
+      try {
+        mod = await import('../scripts/rain-exhibit');
+      } catch {
+        // The demo chunk didn't download (offline, blocked, flaky network).
+        // Keep the poster, say so in the live region, and retire the button:
+        // browsers cache a failed module fetch, so a retry would do nothing.
+        // Focus moves to the message so it isn't dropped on <body>.
+        if (status) {
+          status.textContent = "The live demo couldn't download, so this is still the render from the repo. Reload the page to try again.";
+          status.tabIndex = -1;
+        }
+        tryBtn.hidden = true;
+        status?.focus();
+        return;
+      } finally {
+        loading = false;
+      }
+      mod.startRain(root);
     });
   }
 </script>
