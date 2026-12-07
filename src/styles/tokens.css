@@ -1,0 +1,123 @@
+/*
+ * Design tokens (spec §4.1, §4.3).
+ * sRGB hex values are declared first for browsers without OKLCH, then the
+ * OKLCH originals override them inside @supports. Contrast ratios are against
+ * the plum background (--plum-900) unless a surface is named.
+ */
+
+:root {
+  /* Plum surface (home) */
+  --plum-900: #20111d; /* home background */
+  --plum-850: #2c1928; /* bezel / card / station panel */
+  --plum-600: #5e4358; /* decorative rules only, 2.09:1, never carries meaning */
+  --plum-500: #876a80; /* control borders, dial ticks, interrupted frame, 3.80:1 */
+  --ink: #f4ecf2; /* text on plum, 15.64:1 */
+  --ink-muted: #cbb7c5; /* captions and secondary text on plum, 9.59:1 */
+
+  /* Accents. Each one has exactly one job. */
+  --cyan: #5de8f6; /* focus ring on plum, dial needle, cyan half of the registration pair */
+  --magenta: #fb55b1; /* magenta half of the registration pair only, never text */
+  --acid: #aff84d; /* the 8 px lock pixel and the mark's two pixels only, never a fill over 8x8 px */
+
+  /* Paper surface (index, detail, 404) */
+  --paper: #f7f2f6; /* background */
+  --paper-ink: #30132a; /* text on paper, 15.16:1 */
+  --paper-muted: #5b4556; /* captions on paper, 7.81:1 */
+  --paper-rule: #92808d; /* control borders and rules on paper, 3.33:1 */
+  --magenta-deep: #b80f79; /* links and hover on paper, 5.61:1 */
+  --cyan-deep: #06707e; /* focus ring on paper, 5.24:1 */
+
+  /* Type */
+  --font-display: 'Workbench', ui-monospace, monospace;
+  --font-text: 'Funnel Sans', 'Funnel Sans Fallback', system-ui, sans-serif;
+  --display-axes: 'SCAN' 50, 'BLED' 0; /* always solid; never animated or distorted */
+  --text-body: 1.0625rem;
+  --leading-body: 1.55;
+  --measure: 68ch;
+  --text-small: 0.9375rem;
+  --text-name: clamp(2rem, 1.2rem + 3.2vw, 4rem); /* project names, under the 6rem hero cap */
+  --text-section: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --text-wordmark: 1.3rem;
+
+  /* Space: 4 px base */
+  --space-1: 0.25rem; /* 4px */
+  --space-2: 0.5rem; /* 8px */
+  --space-3: 0.75rem; /* 12px */
+  --space-4: 1rem; /* 16px */
+  --space-5: 1.5rem; /* 24px */
+  --space-6: 2rem; /* 32px */
+  --space-7: 3rem; /* 48px */
+  --space-8: 4rem; /* 64px */
+  --gutter: clamp(1rem, 3vw, 2.5rem);
+  --page-max: 90rem;
+
+  /* Shape: DCMJ is square-cut */
+  --radius: 0;
+  --cut: 14px; /* the one cut corner on the exhibit frame */
+  --rule: 1px;
+  --target: 44px; /* minimum touch target */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-lock: 180ms;
+  --glide-base: 380ms;
+
+  /* Surface-dependent roles (plum by default; see [data-surface='paper']) */
+  --bg: var(--plum-900);
+  --fg: var(--ink);
+  --fg-muted: var(--ink-muted);
+  --line: var(--plum-500);
+  --line-quiet: var(--plum-600);
+  --link: var(--ink);
+  --link-hover: var(--cyan);
+  --focus: var(--cyan);
+  --focus-second: var(--magenta); /* the 1 px second ring exists on plum only */
+  --panel: var(--plum-850);
+}
+
+@supports (color: oklch(0 0 0)) {
+  :root {
+    --plum-900: oklch(0.205 0.032 335);
+    --plum-850: oklch(0.245 0.038 335);
+    --plum-600: oklch(0.42 0.05 335);
+    --plum-500: oklch(0.56 0.05 335);
+    --ink: oklch(0.95 0.012 335);
+    --ink-muted: oklch(0.8 0.03 335);
+    --cyan: oklch(0.86 0.12 205);
+    --magenta: oklch(0.7 0.22 350);
+    --acid: oklch(0.9 0.21 130);
+    --paper: oklch(0.965 0.008 330);
+    --paper-ink: oklch(0.24 0.06 335);
+    --paper-muted: oklch(0.42 0.04 335);
+    --paper-rule: oklch(0.62 0.03 335);
+    --magenta-deep: oklch(0.52 0.21 350);
+    --cyan-deep: oklch(0.5 0.085 210);
+  }
+}
+
+[data-surface='paper'] {
+  --bg: var(--paper);
+  --fg: var(--paper-ink);
+  --fg-muted: var(--paper-muted);
+  --line: var(--paper-rule);
+  --line-quiet: var(--paper-rule);
+  --link: var(--paper-ink);
+  --link-hover: var(--magenta-deep);
+  --focus: var(--cyan-deep);
+  --focus-second: transparent;
+  --panel: var(--paper);
+}
+
+/* Signal-lock custom properties (spec §4.3). Without @property support the
+   values still work; the lock transition simply snaps. */
+@property --noise {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lock {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}

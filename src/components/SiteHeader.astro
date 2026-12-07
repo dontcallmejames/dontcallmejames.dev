@@ -1,0 +1,147 @@
+---
+/**
+ * Site header. On the home page the wordmark is the page's only <h1> and the
+ * intro line sits beside it (spec §5.1). Elsewhere the wordmark links home and
+ * the page supplies its own <h1>.
+ */
+import Mark from './Mark.astro';
+import { withBase } from '../lib/url';
+
+export interface Props {
+  /** True on the home page: wordmark becomes the <h1>, intro line shows. */
+  home?: boolean;
+  /** Marks the matching nav link with aria-current="page". */
+  current?: 'projects';
+}
+
+const { home = false, current } = Astro.props;
+const GITHUB = 'https://github.com/dontcallmejames';
+---
+<header class:list={['site-header', { 'site-header--home': home }]}>
+  <div class="site-header__inner">
+    {home ? (
+      <h1 class="wordmark">
+        <Mark size={44} />
+        <span class="wordmark__text">dontcallmejames</span>
+      </h1>
+    ) : (
+      <a class="wordmark" href={withBase('/')}>
+        <Mark size={44} />
+        <span class="wordmark__text">dontcallmejames</span>
+      </a>
+    )}
+    {home && (
+      <p class="intro">
+        I make animated desktop themes, a Windows tray app and plugins for AI coding tools. Tune through six of them below.
+      </p>
+    )}
+    <nav class="site-nav" aria-label="Site">
+      <ul>
+        <li>
+          <a href={withBase('/projects/')} aria-current={current === 'projects' ? 'page' : undefined}>All projects</a>
+        </li>
+        <li class="site-nav__github">
+          <a href={GITHUB}>GitHub</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    width: 100%;
+  }
+
+  .site-header__inner {
+    max-width: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-4) var(--gutter);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target);
+    margin: 0;
+    color: var(--fg);
+    font-family: var(--font-display);
+    font-variation-settings: var(--display-axes);
+    font-size: var(--text-wordmark);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0;
+    text-decoration: none;
+  }
+
+  a.wordmark:hover {
+    color: var(--fg);
+  }
+
+  a.wordmark:hover .wordmark__text {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .wordmark__text {
+    overflow-wrap: anywhere;
+  }
+
+  .intro {
+    flex: 1 1 24rem;
+    max-width: 64ch;
+    margin: 0;
+    color: var(--fg-muted);
+    font-size: var(--text-small);
+  }
+
+  .site-nav {
+    margin-left: auto;
+  }
+
+  .site-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target);
+    color: var(--fg);
+    text-decoration: none;
+    border-bottom: var(--rule) solid var(--line);
+  }
+
+  .site-nav a:hover {
+    color: var(--link-hover);
+    border-bottom-color: currentColor;
+  }
+
+  .site-nav a[aria-current='page'] {
+    border-bottom-width: 2px;
+    border-bottom-color: currentColor;
+  }
+
+  /* Below 960 px the header keeps the mark and "All projects" (spec §5.1);
+     GitHub stays reachable in the footer. */
+  @media (max-width: 959.98px) {
+    .site-nav__github {
+      display: none;
+    }
+    .intro {
+      order: 3;
+      flex-basis: 100%;
+    }
+  }
+</style>

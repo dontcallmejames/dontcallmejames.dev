@@ -1,0 +1,41 @@
+/*
+ * Self-hosted fonts (spec §4.2). Both files are the latin subsets served by the
+ * Google Fonts CSS2 API, saved once at build-prep time; nothing is requested
+ * from Google at runtime. Licences: public/fonts/OFL-*.txt (SIL OFL 1.1).
+ *
+ * Absolute /fonts/ URLs point into public/; the build rewrites them with the
+ * configured base, so the repository-prefix preview build resolves too.
+ */
+
+/* Display: Workbench (variable axes BLED 0..100, SCAN -53..100). */
+@font-face {
+  font-family: 'Workbench';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/workbench-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Text / UI: Funnel Sans (variable wght 300..800). Preloaded by the layout. */
+@font-face {
+  font-family: 'Funnel Sans';
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url('/fonts/funnel-sans-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Metric-adjusted local fallback so the swap to Funnel Sans barely moves text
+   (caps CLS). Measured in Edge against Arial at 100px: Funnel Sans advance
+   width is 0.9971x Arial's, ascent 1.00em, descent 0.25em, no line gap.
+   Overrides are divided by size-adjust because they scale with it. */
+@font-face {
+  font-family: 'Funnel Sans Fallback';
+  src: local('Arial'), local('ArialMT'), local('Helvetica'), local('Liberation Sans');
+  size-adjust: 99.71%;
+  ascent-override: 100.3%;
+  descent-override: 25.07%;
+  line-gap-override: 0%;
+}
