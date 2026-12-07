@@ -1,0 +1,121 @@
+---
+/**
+ * Digital Rain exhibit (spec §5.4). Poster first for everyone; the live
+ * WebGL2 demo is opt-in. Nothing GPU-related runs, and the demo chunk
+ * (scripts/rain-exhibit.ts + the shader) is not requested, until the visitor
+ * presses "Try Digital Rain".
+ *
+ * Used on the home tuner (station 1, `signal` = station slug) and on the
+ * Hermes Animated Themes detail page (no `signal`). One per page.
+ */
+import { Picture } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Frame from './Frame.astro';
+
+export interface Props {
+  /** A projects entry whose preview.type is 'shader'. */
+  entry: CollectionEntry<'projects'>;
+  /** true when this is the first visible preview (LCP candidate). */
+  eager?: boolean;
+  signal?: boolean | string;
+}
+
+const { entry, eager = false, signal = false } = Astro.props;
+const preview = entry.data.preview;
+if (preview.type !== 'shader') throw new Error(`RainExhibit needs a shader preview (${entry.id} has '${preview.type}')`);
+const poster = preview.poster;
+---
+<div class="rain" data-rain-exhibit>
+  <Frame signal={signal} as="figure" class="rain__frame">
+    <div class="rain__stage" data-rain-stage>
+      <Picture
+        src={poster.src}
+        alt={poster.alt}
+        formats={['avif', 'webp']}
+        fallbackFormat="jpg"
+        widths={[480, 800, 1200]}
+        sizes="(min-width: 960px) 60vw, 100vw"
+        loading={eager ? 'eager' : 'lazy'}
+        fetchpriority={eager ? 'high' : 'auto'}
+        class="rain__poster"
+      />
+    </div>
+    <figcaption slot="after" class="rain__caption">
+      <span role="status" data-rain-status data-default={poster.caption}>{poster.caption}</span>
+    </figcaption>
+  </Frame>
+  <div class="rain__controls">
+    <button type="button" class="btn rain__try" data-rain-try hidden>Try Digital Rain</button>
+    <div class="rain__live" data-rain-live hidden>
+      <div class="rain__looks" role="group" aria-label="Digital Rain looks">
+        <button type="button" class="btn rain__btn" data-look="0,0,0" aria-pressed="true">Green rain</button>
+        <button type="button" class="btn rain__btn" data-look="1,0,0" aria-pressed="false">White room</button>
+        <button type="button" class="btn rain__btn" data-look="1,1,0" aria-pressed="false">Paper</button>
+      </div>
+      <button type="button" class="btn rain__btn" data-rain-ripple>Send a ripple</button>
+      <button type="button" class="btn rain__btn" data-rain-stop>Stop</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Tiny trigger, part of the initial bundle. The demo itself is a separate
+  // chunk fetched only on click.
+  for (const root of document.querySelectorAll<HTMLElement>('[data-rain-exhibit]')) {
+    const tryBtn = root.querySelector<HTMLButtonElement>('[data-rain-try]');
+    if (!tryBtn) continue;
+    tryBtn.hidden = false;
+    tryBtn.addEventListener('click', async () => {
+      const { startRain } = await import('../scripts/rain-exhibit');
+      startRain(root);
+    });
+  }
+</script>
+
+<style is:global>
+  .rain__stage {
+    position: relative;
+    background: var(--plum-850);
+  }
+  .rain__poster,
+  .rain__stage > picture > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+  .rain__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: manipulation;
+  }
+  .rain__caption {
+    margin-top: var(--space-2);
+    color: var(--fg-muted);
+    font-size: var(--text-small);
+  }
+  .rain__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .rain__live,
+  .rain__looks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .rain__btn {
+    font-weight: 500;
+    border-color: var(--line);
+  }
+  .rain__btn[aria-pressed='true'] {
+    border-color: var(--focus);
+    font-weight: 700;
+  }
+</style>

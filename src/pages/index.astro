@@ -1,12 +1,35 @@
 ---
-// PLACEHOLDER PAGE (L0) so the harness builds. The tuner lane owns and replaces this file.
+// Home (spec §5.1): Base(plum) + Tuner (six featured stations) + compact list
+// of all twelve projects. The <h1> wordmark, intro line, skip link and <main>
+// come from Base / SiteHeader.
 import Base from '../layouts/Base.astro';
+import Tuner from '../components/Tuner.astro';
 import ProjectList from '../components/ProjectList.astro';
-import { getAll } from '../lib/projects';
+import { getAll, getFeatured } from '../lib/projects';
 
+const featured = await getFeatured();
 const all = await getAll();
+const lead = featured[0]?.data.preview;
+const leadImage = lead?.type === 'shader' ? lead.poster.src : lead?.type === 'still' ? lead.image.src : undefined;
 ---
-<Base title="dontcallmejames" description="Projects by dontcallmejames." surface="plum">
-  <h1>dontcallmejames</h1>
-  <ProjectList entries={all} variant="compact" />
+<Base
+  title="dontcallmejames"
+  description="Animated desktop themes, a Windows tray app and plugins for AI coding tools, by dontcallmejames."
+  surface="plum"
+  image={leadImage}
+>
+  <Tuner entries={featured} />
+  <section class="home-all" id="all" aria-labelledby="all-heading">
+    <h2 id="all-heading">All projects</h2>
+    <ProjectList entries={all} variant="compact" />
+  </section>
 </Base>
+
+<style>
+  .home-all {
+    margin-top: var(--space-8);
+  }
+  .home-all h2 {
+    margin-bottom: var(--space-5);
+  }
+</style>

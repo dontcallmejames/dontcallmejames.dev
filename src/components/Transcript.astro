@@ -1,0 +1,75 @@
+---
+/**
+ * Static before/after transcript for Goal Prompt Coach (spec §5.5).
+ * Plain HTML, no typing animation. The text comes from the content entry
+ * (preview.type === 'transcript'), condensed from the README example.
+ */
+import Frame from './Frame.astro';
+
+export interface Props {
+  caption: string;
+  user: string;
+  coach: string;
+  result: string;
+  /** Pass the station slug on the home tuner; omit elsewhere. */
+  signal?: boolean | string;
+}
+
+const { caption, user, coach, result, signal = false } = Astro.props;
+---
+<Frame signal={signal} as="figure" class="transcript">
+  <div class="transcript__body">
+    <p class="transcript__line">
+      <span class="transcript__who">You</span>
+      <code class="transcript__you">{user}</code>
+    </p>
+    <p class="transcript__line">
+      <span class="transcript__who">Coach</span>
+      <span>{coach}</span>
+    </p>
+    <p class="transcript__line">
+      <span class="transcript__who">Prompt</span>
+      <code class="transcript__result">{result}</code>
+    </p>
+  </div>
+  <figcaption slot="after" class="transcript__caption">{caption}</figcaption>
+</Frame>
+
+<style is:global>
+  .transcript__body {
+    display: grid;
+    gap: var(--space-4);
+    padding: clamp(var(--space-4), 3vw, var(--space-6));
+    background: var(--panel);
+    font-size: var(--text-small);
+  }
+  .transcript__line {
+    display: grid;
+    gap: var(--space-1);
+    max-width: 62ch;
+  }
+  .transcript__who {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .transcript__you {
+    color: var(--cyan);
+  }
+  [data-surface='paper'] .transcript__you {
+    color: var(--cyan-deep);
+  }
+  .transcript__result {
+    display: block;
+    padding: var(--space-3) var(--space-4);
+    border: var(--rule) solid var(--line);
+    white-space: pre-wrap;
+  }
+  .transcript__caption {
+    margin-top: var(--space-2);
+    color: var(--fg-muted);
+    font-size: var(--text-small);
+  }
+</style>
