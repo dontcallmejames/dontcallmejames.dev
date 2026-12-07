@@ -1,0 +1,30 @@
+---
+// CONTRACT STUB (L0). The content lane replaces the body; the Props interface is frozen.
+// Renders the entry's still / shader poster / transcript with its caption.
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+
+export interface Props {
+  entry: CollectionEntry<'projects'>;
+  /** true for the first visible preview (LCP candidate): eager + high priority. */
+  eager?: boolean;
+}
+
+const { entry, eager = false } = Astro.props;
+const preview = entry.data.preview;
+const still = preview.type === 'shader' ? preview.poster : preview.type === 'still' ? preview.image : undefined;
+---
+{still && (
+  <figure class="preview">
+    <Image src={still.src} alt={still.alt} widths={[480, 800, 1200]} sizes="(min-width: 960px) 60vw, 100vw" loading={eager ? 'eager' : 'lazy'} />
+    <figcaption>{still.caption}</figcaption>
+  </figure>
+)}
+{preview.type === 'transcript' && (
+  <figure class="preview preview--transcript">
+    <p>{preview.user}</p>
+    <p>{preview.coach}</p>
+    <p>{preview.result}</p>
+    <figcaption>{preview.caption}</figcaption>
+  </figure>
+)}

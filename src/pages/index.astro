@@ -1,0 +1,12 @@
+---
+// PLACEHOLDER PAGE (L0) so the harness builds. The tuner lane owns and replaces this file.
+import Base from '../layouts/Base.astro';
+import ProjectList from '../components/ProjectList.astro';
+import { getAll } from '../lib/projects';
+
+const all = await getAll();
+---
+<Base title="dontcallmejames" description="Projects by dontcallmejames." surface="plum">
+  <h1>dontcallmejames</h1>
+  <ProjectList entries={all} variant="compact" />
+</Base>

@@ -1,0 +1,9 @@
+---
+// PLACEHOLDER PAGE (L0) so the harness builds. The shell lane owns and replaces this file.
+import Base from '../layouts/Base.astro';
+import { withBase } from '../lib/url';
+---
+<Base title="Page not found · dontcallmejames" description="This page does not exist." surface="paper">
+  <h1>Page not found</h1>
+  <p><a href={withBase('/')}>Home</a> · <a href={withBase('/projects/')}>All projects</a></p>
+</Base>

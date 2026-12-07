@@ -1,0 +1,41 @@
+---
+// CONTRACT STUB (L0). The shell lane replaces the body; the Props interface is frozen.
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+export interface Props {
+  /** Page <title>. */
+  title: string;
+  /** <meta name="description">, normally the entry summary. */
+  description: string;
+  /** Home uses plum; detail, index and 404 pages use paper. */
+  surface: 'plum' | 'paper';
+  /** Lead still for og:image (emitted at 1200 w as an absolute URL). */
+  image?: ImageMetadata;
+}
+
+const { title, description, surface, image } = Astro.props;
+const site = Astro.site ?? new URL('https://dontcallmejames.dev');
+// The 404 page is served at any missing URL, so it gets no canonical/og:url
+// (Astro reports its pathname as /404/, which is not a real page).
+const canonical = /\/404\/?$/.test(Astro.url.pathname) ? undefined : new URL(Astro.url.pathname, site).toString();
+const og = image ? new URL((await getImage({ src: image, width: 1200, format: 'jpeg' })).src, site).toString() : undefined;
+---
+<!doctype html>
+<html lang="en" data-surface={surface}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {og && <meta property="og:image" content={og} />}
+  </head>
+  <body class={`surface-${surface}`}>
+    <slot />
+  </body>
+</html>

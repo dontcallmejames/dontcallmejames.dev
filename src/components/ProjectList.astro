@@ -1,0 +1,25 @@
+---
+// CONTRACT STUB (L0). The content lane replaces the body; the Props interface is frozen.
+import type { CollectionEntry } from 'astro:content';
+import { withBase } from '../lib/url';
+
+export interface Props {
+  /** Entries in display order (normally getAll()). */
+  entries: CollectionEntry<'projects'>[];
+  /** compact = home list on plum; full = /projects/ on paper. */
+  variant: 'compact' | 'full';
+}
+
+const { entries, variant } = Astro.props;
+---
+<ol class={`project-list project-list--${variant}`}>
+  {entries.map((entry) => (
+    <li>
+      {entry.data.featured
+        ? <a href={withBase(`/projects/${entry.id}/`)}>{entry.data.title}</a>
+        : <span>{entry.data.title}</span>}
+      <span>{entry.data.status}</span>
+      {entry.data.summary && <p>{entry.data.summary}</p>}
+    </li>
+  ))}
+</ol>
