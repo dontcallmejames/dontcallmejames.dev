@@ -44,7 +44,7 @@ Digital Rain for Claude is a theme for the Claude desktop app. Columns of glyphs
 
 ## One decision
 
-This theme and the Hermes version share one design: the same shader math and the same 24 original glyphs, ported between the two apps. The Hermes version's own README describes itself as the desktop version of this theme. The pictures here are software renders of the shader, not screenshots of the app, and the repo says so. That's why this page shows the rain and doesn't claim to show Claude. The live demo runs on the Hermes Animated Themes page, so there is no canvas on this one.
+This theme and the Hermes version share one design: the same shader math and the same 24 original glyphs, ported between the two apps. The Hermes version's own README describes itself as the desktop version of this theme. The pictures here are software renders of the shader, not screenshots of the app, and the repo says so. So this page shows the rain and makes no claim to show Claude. The live demo runs on the Hermes Animated Themes page, so there is no canvas on this one.
 
 ## Where it stands
 

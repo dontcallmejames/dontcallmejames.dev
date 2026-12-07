@@ -33,7 +33,7 @@ evidence:
 
 ## What it does
 
-The /goal command keeps a coding agent working across many turns until a success condition is met. The weak point is that condition: if the agent can't check it, the run ends early or never ends. Goal Prompt Coach sits in front of /goal. You give it a rough idea, and it decides whether /goal is the right tool, asks up to three questions with a default for each, and returns one fenced prompt with a checkable success condition, boundaries, an iteration policy and stop conditions. It only writes the prompt. You paste it yourself to start the run. Small jobs get a normal prompt instead.
+The /goal command keeps a coding agent working across many turns until a success condition is met. The weak point is that condition. If the agent can't check it, the run ends early or never ends. Goal Prompt Coach sits in front of /goal. You give it a rough idea, and it decides whether /goal is the right tool, asks up to three questions with a default for each, and returns one fenced prompt with a checkable success condition, boundaries, an iteration policy and stop conditions. It only writes the prompt. You paste it yourself to start the run. Small jobs get a normal prompt instead.
 
 ## One decision
 

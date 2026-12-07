@@ -44,7 +44,7 @@ related:
 
 ## What it does
 
-Hermes Animated Themes adds a moving backdrop to the Hermes Agent desktop app. Each theme draws its scene on the GPU behind the conversation, reacts to the pointer, and restyles the chat to match, so panels, accents and message cards pick up the theme's colours. There are three themes: Digital Rain, Maia Sky and Neon Coast. Each has several looks, and they show up in Settings next to the built-in themes. Hovering reveals detail in the scene, and a click sets off an effect. Sound is available and stays off until you turn it on.
+Hermes Animated Themes adds a moving backdrop to the Hermes Agent desktop app. Each theme draws its scene on the GPU behind the conversation, reacts to the pointer, and restyles the chat to match, so panels, accents and message cards pick up the theme's colours. There are three themes: Digital Rain, Maia Sky and Neon Coast. Each has several looks, and they show up in Settings next to the built-in themes. Hovering reveals detail in the scene, and a click sets off an effect. Sound is optional and off until you turn it on.
 
 ## One decision
 

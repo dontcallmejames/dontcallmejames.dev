@@ -42,4 +42,4 @@ Atlas 1 is built to be forked rather than signed up for. The README's reasoning 
 
 ## Where it stands
 
-This page links to the source only. The project has no public installer, so running it means building it from source with Node, pnpm, Rust and the Tauri prerequisites. The first version ships with tasks, journal and habits plugins wired up. The README marks its health, projects and hobbies screens as design previews, and the home screen shown here is filled with sample values, not real data.
+This page links to the source only. The project has no public installer, so running it means building it from source with Node, pnpm, Rust and the Tauri prerequisites. The first version comes with tasks, journal and habits plugins. The README marks its health, projects and hobbies screens as design previews, and the home screen shown here is filled with sample values, not real data.
