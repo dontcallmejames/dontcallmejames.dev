@@ -128,10 +128,13 @@
       "path": "docs/screenshots/01-home-light.png",
       "url": "https://raw.githubusercontent.com/dontcallmejames/atlas-1/322db99730835e20ad7e82dba68c375c10b38075/docs/screenshots/01-home-light.png",
       "kind": "design-preview",
-      "use": "station + detail lead",
-      "file": "src/assets/projects/atlas-1/01-home-light.png",
-      "bytes": 212576,
-      "sha256": "0cc29b5c35ac0372b25c5fc6eb542c87ec4e9d1a9113213edc5fe66302c6dce4"
+      "use": "station + detail lead (cropped)",
+      "file": "src/assets/projects/atlas-1/home-light-crop.png",
+      "bytes": 56558,
+      "sha256": "7d28b734500c12b5496d79c26dc8ea779d61cc85ccbde8745c17a253a9259ab4",
+      "upstream_bytes": 212576,
+      "upstream_sha256": "0cc29b5c35ac0372b25c5fc6eb542c87ec4e9d1a9113213edc5fe66302c6dce4",
+      "crop": "Upstream 1438x898 home screen cropped to 932x622: weekly vitals, focus timer and command console only. The header and the greeting line with the instance name are removed, along with the side panels. Sample values."
     }
   ]
 }

@@ -1,8 +1,16 @@
 ---
-// CONTRACT STUB (L0). The content lane replaces the body; the Props interface is frozen.
-// Renders the entry's still / shader poster / transcript with its caption.
-import { Image } from 'astro:assets';
+/**
+ * Renders an entry's preview: a still or shader poster as <picture> (AVIF and
+ * WebP with a PNG/JPEG fallback) plus its caption, or the static transcript.
+ * The Props interface is the frozen L0 contract.
+ *
+ * The caller supplies any surrounding Frame (the home tuner and the detail
+ * page both wrap it). Small or portrait screenshots (for example the CodexBar
+ * popover) are shown whole, never cropped or upscaled.
+ */
+import { Picture } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
+import Transcript from './Transcript.astro';
 
 export interface Props {
   entry: CollectionEntry<'projects'>;
@@ -13,18 +21,51 @@ export interface Props {
 const { entry, eager = false } = Astro.props;
 const preview = entry.data.preview;
 const still = preview.type === 'shader' ? preview.poster : preview.type === 'still' ? preview.image : undefined;
+const whole = still ? still.src.width < 700 || still.src.height > still.src.width : false;
 ---
 {still && (
-  <figure class="preview">
-    <Image src={still.src} alt={still.alt} widths={[480, 800, 1200]} sizes="(min-width: 960px) 60vw, 100vw" loading={eager ? 'eager' : 'lazy'} />
-    <figcaption>{still.caption}</figcaption>
+  <figure class:list={['preview', { 'preview--whole': whole }]}>
+    <Picture
+      src={still.src}
+      alt={still.alt}
+      formats={['avif', 'webp']}
+      fallbackFormat={still.src.format === 'png' ? 'png' : 'jpg'}
+      widths={[480, 800, 1200]}
+      sizes="(min-width: 960px) 60vw, 100vw"
+      loading={eager ? 'eager' : 'lazy'}
+      fetchpriority={eager ? 'high' : 'auto'}
+      class="preview__img"
+    />
+    <figcaption class="preview__caption">{still.caption}</figcaption>
   </figure>
 )}
 {preview.type === 'transcript' && (
-  <figure class="preview preview--transcript">
-    <p>{preview.user}</p>
-    <p>{preview.coach}</p>
-    <p>{preview.result}</p>
-    <figcaption>{preview.caption}</figcaption>
-  </figure>
+  <Transcript caption={preview.caption} user={preview.user} coach={preview.coach} result={preview.result} />
 )}
+
+<style is:global>
+  .preview {
+    margin: 0;
+  }
+  .preview__img {
+    width: 100%;
+    height: auto;
+  }
+  .preview--whole .preview__img {
+    width: auto;
+    max-width: 100%;
+    max-height: min(70vh, 40rem);
+    margin-inline: auto;
+    object-fit: contain;
+  }
+  .preview--whole picture {
+    background: var(--plum-850);
+    padding: var(--space-4);
+  }
+  .preview__caption {
+    margin-top: var(--space-2);
+    color: var(--fg-muted);
+    font-size: var(--text-small);
+    max-width: var(--measure);
+  }
+</style>
