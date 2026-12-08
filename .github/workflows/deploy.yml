@@ -25,10 +25,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build and upload the site
-        uses: withastro/action@a8b97df764791eb61fbf3338ef713b0e61ae05c5 # v6.1.4
+      # Holding page while the site is redesigned (James, 2026-12-08).
+      # The previous Astro "Tuner" build is preserved at tag tuner-v1.
+      - name: Upload the coming-soon page
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          node-version: '24'
+          path: coming-soon
 
   deploy:
     needs: build
