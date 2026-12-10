@@ -13,8 +13,8 @@ export const PALETTE_RGB = PALETTE.map((h) => [1, 3, 5].map((i) => parseInt(h.sl
 
 // size of one "pixel" in CSS px: one screen pixel on a desktop (about 900 rows), never finer than 1px
 export const ROWS = 900;
-export function pixelGrid() {
-  const px = Math.max(1, Math.round(Math.min(innerHeight, innerWidth * 1.2) / ROWS));
+export function pixelGrid(rows = ROWS) {
+  const px = Math.max(1, Math.round(Math.min(innerHeight, innerWidth * 1.2) / rows));
   const w = Math.ceil(innerWidth / px), h = Math.ceil(innerHeight / px);
   return { px, w, h };
 }
