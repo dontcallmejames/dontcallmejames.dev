@@ -337,7 +337,22 @@ for off in (-0.012, 0.012):
     o = Vector((0, off, 0)).normalized() * 0 + Vector((off, off * 0.4, 0))
     cyl_between(f'lamp_arm1_{off}', J0 + o, J1 + o, 0.005, LAMP, parent=lamp)
     cyl_between(f'lamp_arm2_{off}', J1 + o, J2 + o, 0.005, LAMP, parent=lamp)
-cyl_between('lamp_spring1', J0 + Vector((0.02, 0, 0.06)), J1 + Vector((0.02, 0, -0.08)), 0.0035, BRASS, parent=lamp)
+# Counterbalance spring, Anglepoise-style: anchored on a bracket low on the lower arm,
+# hooked onto a lever on the upper arm just past the elbow. It runs beside the arm
+# pair (offset across the plane of the two rods) so it never passes through a rod.
+_d1, _d2 = (J1 - J0).normalized(), (J2 - J1).normalized()
+_spread = Vector((1, 0.4, 0)).normalized()   # the two rods sit at +-0.013 along this
+_rod = _spread * 0.013                       # the outer (+) rod
+_lo_on_rod, _hi_on_rod = J0 + _d1 * 0.07 + _rod, J1 + _d2 * 0.06 + _rod
+_lo, _hi = J0 + _d1 * 0.07 + _spread * 0.034, J1 + _d2 * 0.06 + _spread * 0.034
+cyl_between('lamp_spring_tab0', _lo_on_rod, _lo, 0.0028, BRASS, parent=lamp)
+cyl_between('lamp_spring_tab1', _hi_on_rod, _hi, 0.0028, BRASS, parent=lamp)
+cyl_between('lamp_spring1', _lo, _hi, 0.0018, BRASS, parent=lamp)
+_n = 30                                       # tight coil bands so it reads as a spring
+for _i in range(1, _n + 1):
+    _t = 0.1 + 0.8 * (_i - 1) / (_n - 1)
+    _c = _lo.lerp(_hi, _t); _ax = (_hi - _lo).normalized() * 0.0013
+    cyl_between(f'lamp_spring_coil{_i}', _c - _ax, _c + _ax, 0.0040, BRASS, verts=12, parent=lamp)
 cyl('lamp_base_ring', 0.078, 0.004, (0, 0, 0.0235), BRASS, 48, bevel=0.001, parent=lamp)
 shade_dir = Vector((0.25, -0.15, -1)).normalized()
 shade = cyl('lamp_shade', 0.04, 0.12, J2 + shade_dir * 0.06, LAMP, 40, r2=0.085, bevel=0, parent=lamp, cap=False)
