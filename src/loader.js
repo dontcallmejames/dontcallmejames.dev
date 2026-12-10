@@ -9,6 +9,9 @@ import { PALETTE_RGB, BAYER4, fitCanvas } from './pixel.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+// the empty background, dithered once per Bayer cell
+const nearest = (r, g, b) => { let best = 0, bd = 1e9; PALETTE_RGB.forEach((P, i) => { const dr = r - P[0] / 255, dg = g - P[1] / 255, db = b - P[2] / 255, e = dr * dr * 0.9 + dg * dg * 1.2 + db * db * 0.7; if (e < bd) { bd = e; best = i; } }); return PALETTE_RGB[best]; };
+const BG = BAYER4.map((v) => { const off = ((v + 0.5) / 16 - 0.5) * 0.2; return nearest(0.03 + off, 0.016 + off, 0.04 + off); });
 const CY = [0.36, 0.91, 0.96], MG = [0.98, 0.33, 0.69], GOLD = [1.0, 0.78, 0.42], INK = [0.95, 0.93, 0.92];
 
 export function runLoader({ progress = () => 0, minMs = 2600, maxMs = 4800 } = {}) {
@@ -31,14 +34,16 @@ export function runLoader({ progress = () => 0, minMs = 2600, maxMs = 4800 } = {
   };
   resize(); addEventListener('resize', resize);
 
+  // more pixels on the grid → more dust, so the globe stays as dense as it looks
+  const dens = Math.min(4, Math.max(1, Math.pow(Math.min(G.w, G.h) / 225, 2)));
   // the globe: points spread evenly over a sphere (golden spiral)
-  const NG = 2600, globe = new Float32Array(NG * 3);
+  const NG = Math.round(2600 * dens), globe = new Float32Array(NG * 3);
   for (let i = 0; i < NG; i++) {
     const y = 1 - (2 * (i + 0.5)) / NG, rr = Math.sqrt(1 - y * y), th = i * 2.399963;
     globe.set([Math.cos(th) * rr, y, Math.sin(th) * rr], i * 3);
   }
   // the swirl: dust on a tilted disc, starting far out and spiralling in
-  const ND = 1500;
+  const ND = Math.round(1500 * dens);
   const dust = Array.from({ length: ND }, (_, i) => ({
     a: Math.random() * Math.PI * 2,
     home: 1.3 + Math.pow(Math.random(), 1.7) * 1.2,
@@ -108,12 +113,13 @@ export function runLoader({ progress = () => 0, minMs = 2600, maxMs = 4800 } = {
       add(sx, sy, p.c, (0.5 + 0.6 * k) * (zz > 0 ? 1 : 0.55) * fadeD);
     }
     // ---- a faint core glow where the tunnel will open
-    const core = 0.25 + 0.5 * ex;
-    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = Math.hypot(x, y); if (d < 6.5) add(cx + x, cy + y, MG, core * Math.exp(-d * 0.5) * 0.6); }
+    const core = 0.25 + 0.5 * ex, cs = Math.max(1, G.h / 225), cr6 = Math.ceil(6 * cs);
+    for (let y = -cr6; y <= cr6; y++) for (let x = -cr6; x <= cr6; x++) { const d = Math.hypot(x, y) / cs; if (d < 6.5) add(cx + x, cy + y, MG, core * Math.exp(-d * 0.5) * 0.6); }
 
     // ---- dither to the palette
     const d = img.data, n = PALETTE_RGB.length;
     for (let y = 0, j = 0; y < G.h; y++) for (let x = 0; x < G.w; x++, j++) {
+      if (acc[j * 3] + acc[j * 3 + 1] + acc[j * 3 + 2] === 0) { const P = BG[(x & 3) + (y & 3) * 4], o = j * 4; d[o] = P[0]; d[o + 1] = P[1]; d[o + 2] = P[2]; d[o + 3] = 255; continue; }
       const off = ((BAYER4[(x & 3) + (y & 3) * 4] + 0.5) / 16 - 0.5) * 0.2;
       let r = 1 - Math.exp(-acc[j * 3] * 1.6) + off, gg = 1 - Math.exp(-acc[j * 3 + 1] * 1.6) + off, b = 1 - Math.exp(-acc[j * 3 + 2] * 1.6) + off;
       r = 0.03 + r; gg = 0.016 + gg; b = 0.04 + b;
