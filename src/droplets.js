@@ -72,8 +72,10 @@ const DROP_VERT = `#version 300 es
 precision highp float;
 in vec4 a;      // angle, radius, z0, seed
 in vec4 b;      // size, (unused), kind (0 strand, 1 shell, 2 dust), strand index
+in vec2 corner; // this vertex's corner of the droplet's square (-1..1)
+out vec2 vUv;
 uniform mat4 uView, uProj; uniform vec2 uRes;
-uniform float uTime, uFlow, uSpin, uGlow;
+uniform float uTime, uFlow, uSpin, uGlow, uCamZ;
 uniform vec3 uCoreW;
 out vec3 vCol; out float vFog, vSize, vSeed, vBlur;
 out vec3 vToCore; out float vCoreFall;
@@ -88,13 +90,15 @@ mat3 axisAngle(vec3 ax, float an){
 }
 void main(){
   float s = a.w;
-  float z = mod(a.z - uFlow, ${L}.0);
+  // the column is a window that travels with the camera: droplets are only
+  // recycled to the far end once they are behind it, never in view
+  float z0 = uCamZ - 2.0;
+  float z = z0 + mod(a.z - uFlow - z0, ${L}.0);
   float ang = a.x + uSpin*(b.z < 0.5 ? 1.0 : 0.6 + 0.8*fract(s*7.0)) + (b.z < 0.5 ? z*0.42 : uTime*0.05*(fract(s*11.0) - 0.5));
   float rad = a.y * (1.0 + 0.06*sin(uTime*(0.7 + fract(s*3.0)) + s*40.0));      // breathing
   vec3 w = vec3(cos(ang)*rad, sin(ang)*rad, z);
   w += vec3(sin(uTime*(0.9 + fract(s*13.0)) + s*20.0), cos(uTime*(0.8 + fract(s*17.0)) + s*31.0), sin(uTime*0.6 + s*50.0)) * 0.035 * (b.z > 1.5 ? 2.0 : 1.0);
   vec4 v = uView * vec4(w, 1.0);
-  gl_Position = -v.z > 0.05 ? uProj * v : vec4(2.0, 2.0, 2.0, 1.0);
 
   // ---- its own shape: three radii (the longest is 1) and a taper on one end
   float k1 = h(s*91.7), k2 = h(s*37.3), k3 = h(s*13.9), k4 = h(s*71.1);
@@ -118,10 +122,15 @@ void main(){
 
   // ---- size on screen
   float px = b.x * uProj[1][1] / max(-v.z, 0.05) * uRes.y * 0.5;     // radius in pixels
-  vBlur = smoothstep(1.6, 0.4, -v.z);
-  px *= 1.0 + vBlur*1.4;
+  vBlur = smoothstep(0.7, 0.15, -v.z) * 0.6;          // only right at the lens, and only a little
   vSize = px;
-  gl_PointSize = clamp(px * 2.0 * (uGlow > 0.5 ? 3.2 : 1.0), 1.5, 220.0);
+  // a real square of geometry, not a GL point: it clips cleanly at the screen
+  // edge instead of vanishing when its centre leaves, and has no size limit
+  float hs = max(px, 0.75) * (uGlow > 0.5 ? 3.2 : 1.0);
+  vec4 clip = uProj * v;
+  clip.xy += corner * hs * 2.0 / uRes * clip.w;
+  gl_Position = -v.z > 0.03 ? clip : vec4(2.0, 2.0, 2.0, 1.0);
+  vUv = corner;
 
   // ---- light from the core, in view space
   vec3 cv = (uView * vec4(uCoreW, 1.0)).xyz;
@@ -135,7 +144,7 @@ void main(){
   float pin = step(0.985, fract(s*23.0));
   c = mix(mix(c, vec3(dot(c, vec3(0.33))), 0.62) * 0.72, mix(c, vec3(1.0), 0.6) * 1.3, pin);
   vCol = b.z > 1.5 ? vec3(0.7, 0.72, 0.85) : c;
-  vFog = smoothstep(${L}.0 * 1.05, 3.0, -v.z) * smoothstep(0.05, 0.6, -v.z);
+  vFog = smoothstep(${L}.0 * 1.05, 3.0, -v.z);
   vSeed = s;
 }`;
 
@@ -149,6 +158,7 @@ in vec3 vCol; in float vFog, vSize, vSeed, vBlur;
 in vec3 vToCore; in float vCoreFall;
 in vec3 vR0, vR1, vR2;
 in vec4 vShape;
+in vec2 vUv;
 out vec4 o;
 // a little smooth 3D noise, for the uneven surface
 float hn(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }
@@ -165,7 +175,7 @@ float hitEllipsoid(vec3 ro, vec3 rd, vec3 r){
   return D < 0.0 ? -1.0 : (-B - sqrt(D)) / A;
 }
 void main(){
-  vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y;
+  vec2 q = vUv;
   if (uGlow > 0.5) {                                  // soft halo pass
     float r = length(q);
     float g = exp(-r*r*5.0) * smoothstep(1.0, 0.6, r);
@@ -212,7 +222,14 @@ void main(){
               + vec3(0.32, 0.08, 0.42) * exp(-br*2.6) * 0.5;
   col += behind * mix(vec3(1.0), vCol*1.6, 0.4) * (1.0 - fres) * 0.85;
   col += vCol * pow(max(dot(n, -C), 0.0), 4.0) * 0.4 * vCoreFall;
-  col = mix(vec3(0.07, 0.03, 0.11), col, vFog);
+  // far away, a droplet melts into whatever is behind it (the haze, or the core's glow)
+  vec2 sp0 = (gl_FragCoord.xy - 0.5*uRes) / uRes.y;
+  float r0 = length(sp0 - (uCore - 0.5*uRes) / uRes.y);
+  vec3 bgc = mix(vec3(0.035, 0.018, 0.05), vec3(0.06, 0.03, 0.09), smoothstep(1.0, 0.0, length(sp0)))
+           + vec3(0.32, 0.08, 0.42) * exp(-r0*2.6) * 0.5
+           + vec3(0.98, 0.33, 0.69) * exp(-r0*r0*60.0) * (0.2 + 1.0*uProg)
+           + vec3(1.0, 0.93, 0.96) * exp(-r0*r0*1500.0) * (0.3 + 1.4*uProg);
+  col = mix(bgc, col, vFog);
   // out-of-focus droplets near the lens: a soft see-through disc
   float r2 = dot(q, q);
   col = mix(col, vCol * (0.35 + 0.5*smoothstep(0.55, 1.0, r2)), vBlur);
@@ -250,7 +267,7 @@ export function createSignal(canvas) {
     const cache = {};
     return { p, u: (n) => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(p, n))) };
   };
-  const P = { bg: program(FS_VERT, BG, ['p']), drop: program(DROP_VERT, DROP_FRAG, ['a', 'b']), iris: program(FS_VERT, IRIS, ['p']) };
+  const P = { bg: program(FS_VERT, BG, ['p']), drop: program(DROP_VERT, DROP_FRAG, ['a', 'b', 'corner']), iris: program(FS_VERT, IRIS, ['p']) };
 
   const fsVao = gl.createVertexArray(); gl.bindVertexArray(fsVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -285,6 +302,10 @@ export function createSignal(canvas) {
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(0, 1); gl.vertexAttribDivisor(1, 1);          // per droplet
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);   // per corner
   gl.bindVertexArray(null);
 
   let dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -325,7 +346,7 @@ export function createSignal(canvas) {
     const eye = [cam.pos[0] + mouse[0] * 0.35 * k, cam.pos[1] + mouse[1] * 0.22 * k, cam.pos[2]];
     const view = lookAt(eye, cam.target, cam.roll), proj = perspective(1.05, W / H, 0.05, 80);
     // where the far end of the column lands on screen (for the core glow)
-    const fe = [0, 0, Math.min(L * 0.95, cam.target[2] + 6), 1];
+    const fe = [0, 0, eye[2] + L * 0.95, 1];
     const vv = [0, 1, 2, 3].map((r) => view[r] * fe[0] + view[4 + r] * fe[1] + view[8 + r] * fe[2] + view[12 + r]);
     const cp = [0, 1, 3].map((r) => proj[r] * vv[0] + proj[4 + r] * vv[1] + proj[8 + r] * vv[2] + proj[12 + r] * vv[3]);
     const core = [(cp[0] / cp[2] * 0.5 + 0.5) * W, (cp[1] / cp[2] * 0.5 + 0.5) * H];
@@ -341,7 +362,8 @@ export function createSignal(canvas) {
     gl.uniformMatrix4fv(u('uView'), false, view); gl.uniformMatrix4fv(u('uProj'), false, proj);
     gl.uniform2f(u('uRes'), W, H); gl.uniform1f(u('uTime'), time);
     gl.uniform1f(u('uFlow'), flow); gl.uniform1f(u('uSpin'), spin);
-    gl.uniform3f(u('uCoreW'), 0, 0, L * 0.98);
+    gl.uniform1f(u('uCamZ'), eye[2]);
+    gl.uniform3f(u('uCoreW'), 0, 0, eye[2] + L * 0.98);
     gl.uniform2f(u('uCore'), core[0], core[1]); gl.uniform1f(u('uProg'), state.prog);
     // key light from above and slightly toward the core, fixed in the world
     const kw = norm([-0.25, 1.0, 0.35]);
@@ -353,12 +375,12 @@ export function createSignal(canvas) {
     // solid droplets: depth tested, edges antialiased through alpha-to-coverage
     gl.uniform1f(u('uGlow'), 0);
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    gl.drawArrays(gl.POINTS, 0, N);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     // glow: soft halos added on top
     gl.uniform1f(u('uGlow'), 1);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-    gl.drawArrays(gl.POINTS, 0, N);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
 
     if (state.prog > 0.84) {
