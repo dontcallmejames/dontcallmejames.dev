@@ -71,46 +71,72 @@ void main(){
 const DROP_VERT = `#version 300 es
 precision highp float;
 in vec4 a;      // angle, radius, z0, seed
-in vec4 b;      // size, stretch, kind (0 strand, 1 shell, 2 dust), strand index
+in vec4 b;      // size, (unused), kind (0 strand, 1 shell, 2 dust), strand index
 uniform mat4 uView, uProj; uniform vec2 uRes;
 uniform float uTime, uFlow, uSpin, uGlow;
 uniform vec3 uCoreW;
-out vec3 vCol; out float vFog, vStretch, vAng, vSize, vSeed, vBlur;
+out vec3 vCol; out float vFog, vSize, vSeed, vBlur;
 out vec3 vToCore; out float vCoreFall;
+out vec3 vR0, vR1, vR2;          // the droplet's own axes, in view space
+out vec4 vShape;                 // radii (x, y, z) and the taper of the +y end
+float h(float n){ return fract(sin(n)*43758.5453); }
+mat3 axisAngle(vec3 ax, float an){
+  float c = cos(an), s = sin(an), t = 1.0 - c; vec3 u = normalize(ax);
+  return mat3(t*u.x*u.x + c,     t*u.x*u.y + s*u.z, t*u.x*u.z - s*u.y,
+              t*u.x*u.y - s*u.z, t*u.y*u.y + c,     t*u.y*u.z + s*u.x,
+              t*u.x*u.z + s*u.y, t*u.y*u.z - s*u.x, t*u.z*u.z + c);
+}
 void main(){
   float s = a.w;
   float z = mod(a.z - uFlow, ${L}.0);
-  // strands wind round the axis; shell and dust orbit at their own pace
   float ang = a.x + uSpin*(b.z < 0.5 ? 1.0 : 0.6 + 0.8*fract(s*7.0)) + (b.z < 0.5 ? z*0.42 : uTime*0.05*(fract(s*11.0) - 0.5));
   float rad = a.y * (1.0 + 0.06*sin(uTime*(0.7 + fract(s*3.0)) + s*40.0));      // breathing
   vec3 w = vec3(cos(ang)*rad, sin(ang)*rad, z);
-  // each droplet's own drift
   w += vec3(sin(uTime*(0.9 + fract(s*13.0)) + s*20.0), cos(uTime*(0.8 + fract(s*17.0)) + s*31.0), sin(uTime*0.6 + s*50.0)) * 0.035 * (b.z > 1.5 ? 2.0 : 1.0);
   vec4 v = uView * vec4(w, 1.0);
-  // direction to the core's light, in view space, and how strongly it reaches us
-  vec3 cv = (uView * vec4(uCoreW, 1.0)).xyz;
-  vToCore = normalize(cv - v.xyz);
-  vCoreFall = 1.0 / (1.0 + 0.012*dot(cv - v.xyz, cv - v.xyz));
   gl_Position = -v.z > 0.05 ? uProj * v : vec4(2.0, 2.0, 2.0, 1.0);
+
+  // ---- its own shape: three radii (the longest is 1) and a taper on one end
+  float k1 = h(s*91.7), k2 = h(s*37.3), k3 = h(s*13.9), k4 = h(s*71.1);
+  vec3 radii = k1 < 0.12 ? vec3(0.95, 1.0, 0.92)                       // near-spheres
+             : k1 < 0.4  ? vec3(0.55 + 0.35*k2, 1.0, 0.5 + 0.4*k3)       // eggs and pebbles
+             : k1 < 0.65 ? vec3(0.9 + 0.1*k2, 0.45 + 0.2*k3, 0.85)       // lentils
+             : k1 < 0.85 ? vec3(0.4 + 0.2*k2, 1.0, 0.42 + 0.2*k3)        // seeds
+             :             vec3(0.6 + 0.3*k2, 1.0, 0.6 + 0.3*k3);        // teardrops
+  float taper = k1 >= 0.85 ? 0.45 + 0.2*k4 : k1 >= 0.12 && k1 < 0.4 ? 0.75 + 0.2*k4 : 1.0;
+  vShape = vec4(radii, taper);
+
+  // ---- rotation: a slow turn of its own, the odd tumbler, and now and then a quick flip
+  float rk = h(s*5.3);
+  float rate = rk < 0.7 ? 0.04 + 0.16*h(s*8.1) : rk < 0.9 ? 0.35 + 0.4*h(s*8.1) : 0.9 + 0.8*h(s*8.1);
+  float period = 5.0 + 9.0*h(s*2.9), ph = uTime/period + h(s*4.4);
+  float flips = floor(ph) + smoothstep(0.0, 0.18, fract(ph));      // a quick quarter-to-half turn, then rest
+  float an = s*40.0 + uTime*rate + flips*(1.2 + 1.5*h(s*6.6));
+  vec3 axis = vec3(h(s*1.1) - 0.5, h(s*2.2) - 0.5, h(s*3.3) - 0.5) + vec3(0.0, 0.0, 1e-3);
+  mat3 rot = mat3(uView) * axisAngle(axis, an);
+  vR0 = rot[0]; vR1 = rot[1]; vR2 = rot[2];
+
+  // ---- size on screen
   float px = b.x * uProj[1][1] / max(-v.z, 0.05) * uRes.y * 0.5;     // radius in pixels
-  // depth of field: droplets right in front of the lens swell into soft discs
   vBlur = smoothstep(1.6, 0.4, -v.z);
   px *= 1.0 + vBlur*1.4;
   vSize = px;
-  gl_PointSize = clamp(px * 2.0 * (uGlow > 0.5 ? 3.2 : 1.0) * max(1.0, b.y), 1.5, 220.0);
+  gl_PointSize = clamp(px * 2.0 * (uGlow > 0.5 ? 3.2 : 1.0), 1.5, 220.0);
+
+  // ---- light from the core, in view space
+  vec3 cv = (uView * vec4(uCoreW, 1.0)).xyz;
+  vToCore = normalize(cv - v.xyz);
+  vCoreFall = 1.0 / (1.0 + 0.012*dot(cv - v.xyz, cv - v.xyz));
+
+  // ---- colour: smoky tinted glass, a few bright pinpricks
   float k = fract(s*3.7);
   vec3 c = k < 0.42 ? vec3(0.36, 0.91, 0.96) : k < 0.64 ? vec3(0.98, 0.33, 0.69)
          : k < 0.8 ? vec3(0.69, 0.97, 0.30) : k < 0.93 ? vec3(1.0, 0.78, 0.42) : vec3(0.62, 0.45, 1.0);
-  // muted, like light through coloured glass; a few stay bright as pinpricks
   float pin = step(0.985, fract(s*23.0));
   c = mix(mix(c, vec3(dot(c, vec3(0.33))), 0.62) * 0.72, mix(c, vec3(1.0), 0.6) * 1.3, pin);
   vCol = b.z > 1.5 ? vec3(0.7, 0.72, 0.85) : c;
   vFog = smoothstep(${L}.0 * 1.05, 3.0, -v.z) * smoothstep(0.05, 0.6, -v.z);
-  vStretch = b.y; vSeed = s;
-  // stretched droplets line up with the way they're travelling (down the column)
-  vec3 ax = mat3(uView) * vec3(0.0, 0.0, 1.0);
-  vec2 axs = ax.xy * (-v.z) - v.xy * ax.z;            // screen direction of the axis here
-  vAng = length(axs) > 1e-4 ? atan(axs.y, axs.x) : 0.0;
+  vSeed = s;
 }`;
 
 const DROP_FRAG = `#version 300 es
@@ -119,9 +145,25 @@ uniform float uGlow;
 uniform vec2 uRes, uCore; uniform float uProg;
 uniform vec3 uKeyV;            // the key light's direction, in view space
 uniform mat3 uViewToWorld;
-in vec3 vCol; in float vFog, vStretch, vAng, vSize, vSeed, vBlur;
+in vec3 vCol; in float vFog, vSize, vSeed, vBlur;
 in vec3 vToCore; in float vCoreFall;
+in vec3 vR0, vR1, vR2;
+in vec4 vShape;
 out vec4 o;
+// a little smooth 3D noise, for the uneven surface
+float hn(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }
+float vnoise(vec3 p){
+  vec3 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
+  return mix(mix(mix(hn(i), hn(i + vec3(1,0,0)), f.x), mix(hn(i + vec3(0,1,0)), hn(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hn(i + vec3(0,0,1)), hn(i + vec3(1,0,1)), f.x), mix(hn(i + vec3(0,1,1)), hn(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// ray against an ellipsoid with the given radii; returns the distance along the ray or -1
+float hitEllipsoid(vec3 ro, vec3 rd, vec3 r){
+  vec3 o2 = ro / r, d2 = rd / r;
+  float A = dot(d2, d2), B = dot(o2, d2), C = dot(o2, o2) - 1.0;
+  float D = B*B - A*C;
+  return D < 0.0 ? -1.0 : (-B - sqrt(D)) / A;
+}
 void main(){
   vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y;
   if (uGlow > 0.5) {                                  // soft halo pass
@@ -130,49 +172,53 @@ void main(){
     o = vec4(vCol * g * 0.1 * vFog * (1.0 - vBlur) * smoothstep(2.0, 8.0, vSize), 1.0);
     return;
   }
-  // the droplet's outline: a circle, or an ellipse stretched along its travel
-  float c = cos(vAng), sn = sin(vAng);
-  vec2 e = vec2(c*q.x + sn*q.y, -sn*q.x + c*q.y);      // into the stretch frame
-  e.y *= vStretch;
-  float r2 = dot(e, e);
-  if (r2 > 1.0) discard;
-  // the true surface normal, in view space (x right, y up, z toward the camera).
-  // Lights and reflections are fixed in the world, so as a droplet moves the
-  // highlight slides across it instead of travelling with it.
-  vec2 g = vec2(e.x, e.y * vStretch);
-  vec3 n = normalize(vec3(c*g.x - sn*g.y, sn*g.x + c*g.y, sqrt(1.0 - r2)));
+  // ---- trace this pixel's ray into the droplet's own frame (rotated, then shaped)
+  mat3 M = mat3(vR0, vR1, vR2);                       // droplet → view
+  mat3 Mi = transpose(M);
+  vec3 ro = Mi * vec3(q, 3.0), rd = Mi * vec3(0.0, 0.0, -1.0);
+  vec3 rA = vShape.xyz, rB = vec3(vShape.x, vShape.y*vShape.w, vShape.z);   // +y end may taper
+  float tA = hitEllipsoid(ro, rd, rA), tB = hitEllipsoid(ro, rd, rB);
+  float t = -1.0; vec3 rr = rA;
+  if (tA > 0.0 && (ro + rd*tA).y <= 0.0) { t = tA; }
+  if (tB > 0.0 && (ro + rd*tB).y > 0.0 && (t < 0.0 || tB < t)) { t = tB; rr = rB; }
+  if (t < 0.0) discard;
+  vec3 pl = ro + rd*t;
+  // the normal in the droplet's frame, made a little uneven, then turned into view space
+  vec3 nl = normalize(pl / (rr*rr));
+  vec3 np = pl*3.0 + vSeed*17.0;
+  nl = normalize(nl + 0.16*(vec3(vnoise(np), vnoise(np + 5.2), vnoise(np + 9.7)) - 0.5));
+  vec3 n = normalize(M * nl);
+  if (n.z < 0.0) n = -n;
+
+  // ---- light, fixed in the world
   vec3 V = vec3(0.0, 0.0, 1.0);
   vec3 K = normalize(uKeyV), C = normalize(vToCore);
   float diff = max(dot(n, K), 0.0) * 0.55 + max(dot(n, C), 0.0) * 0.6 * vCoreFall;
   float specK = pow(max(dot(n, normalize(K + V)), 0.0), 90.0);
   float specC = pow(max(dot(n, normalize(C + V)), 0.0), 140.0) * vCoreFall;
   float fres = pow(1.0 - max(n.z, 0.0), 3.0);
-  // reflection of the surroundings, looked up in world space: a magenta glow
-  // where the core is, a faint cool sky above, darkness below
   vec3 rw = uViewToWorld * reflect(-V, n);
   vec3 env = vec3(0.98, 0.33, 0.69) * pow(max(rw.z, 0.0), 6.0) * 0.9
            + vec3(0.35, 0.45, 0.6) * smoothstep(-0.2, 0.9, rw.y) * 0.22
            + vec3(0.05, 0.03, 0.07);
-  vec3 col = vCol * (0.06 + diff*0.8);                  // glassy: a dark tinted body
-  col += env * (0.25 + 0.75*fres);                      // reflections, strongest at grazing angles
+  vec3 col = vCol * (0.06 + diff*0.8);
+  col += env * (0.25 + 0.75*fres);
   col += vec3(1.0, 0.97, 0.94) * specK * 1.3 + vec3(1.0, 0.6, 0.85) * specC * 1.6;
-  // transmission: the glow behind the droplet shows through it, bent by the glass
-  // (a droplet is a little lens, so the background is shifted and flipped)
+  // the glow behind shows through, bent by the glass
   vec2 bp = (gl_FragCoord.xy - n.xy * vSize * 1.6 - 0.5*uRes) / uRes.y;
   float br = length(bp - (uCore - 0.5*uRes) / uRes.y);
   vec3 behind = vec3(0.98, 0.33, 0.69) * exp(-br*br*60.0) * (0.2 + 1.0*uProg)
               + vec3(1.0, 0.93, 0.96) * exp(-br*br*1500.0) * (0.3 + 1.4*uProg)
               + vec3(0.32, 0.08, 0.42) * exp(-br*2.6) * 0.5;
   col += behind * mix(vec3(1.0), vCol*1.6, 0.4) * (1.0 - fres) * 0.85;
-  // light passing through the glass gathers on the side away from the light
   col += vCol * pow(max(dot(n, -C), 0.0), 4.0) * 0.4 * vCoreFall;
   col = mix(vec3(0.07, 0.03, 0.11), col, vFog);
-  // out-of-focus droplets: a flat, soft, see-through disc with a brighter rim (bokeh)
-  vec3 bok = vCol * (0.35 + 0.5*smoothstep(0.55, 1.0, r2));
-  col = mix(col, bok, vBlur);
-  // soft edge so tiny droplets don't shimmer; blurred ones are see-through
-  float edge = smoothstep(1.0, 1.0 - max(2.0/max(vSize, 1.0), vBlur*0.6), r2);
-  o = vec4(col, edge * (1.0 - vBlur*0.72));
+  // out-of-focus droplets near the lens: a soft see-through disc
+  float r2 = dot(q, q);
+  col = mix(col, vCol * (0.35 + 0.5*smoothstep(0.55, 1.0, r2)), vBlur);
+  // soft edge (the silhouette is where the ray only just grazes)
+  float edge = smoothstep(0.0, 3.0/max(vSize, 1.0), n.z);
+  o = vec4(col, mix(edge, 1.0, step(vSize, 2.0)) * (1.0 - vBlur*0.72));
 }`;
 
 const IRIS = `#version 300 es
