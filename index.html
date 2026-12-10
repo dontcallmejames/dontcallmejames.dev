@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dontcallmejames.dev — agent wrangler, tool maker, game tinkerer</title>
+<meta name="description" content="James's workshop: a late-night desk where every object is a project. Shader themes, Windows tray apps, AI agent tools and games.">
+<link rel="canonical" href="https://dontcallmejames.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="dontcallmejames.dev">
+<meta property="og:url" content="https://dontcallmejames.dev/">
+<meta property="og:title" content="dontcallmejames.dev">
+<meta property="og:description" content="Agent wrangler. Tool maker. Game tinkerer. Tune in, sit at the desk, boot the OS.">
+<meta property="og:image" content="https://dontcallmejames.dev/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A late-night 3D desk with a glowing CRT monitor running Digital Rain, posters, a neon sign and a brass diving helmet, titled dontcallmejames.dev">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@dontcallmejames">
+<meta name="twitter:creator" content="@dontcallmejames">
+<meta name="twitter:title" content="dontcallmejames.dev">
+<meta name="twitter:description" content="Agent wrangler. Tool maker. Game tinkerer. Tune in, sit at the desk, boot the OS.">
+<meta name="twitter:image" content="https://dontcallmejames.dev/og.jpg">
+<meta name="twitter:image:alt" content="A late-night 3D desk with a glowing CRT monitor, titled dontcallmejames.dev">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0d0710">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <!-- 1. Signal: full-screen shader fly-through -->
+  <canvas id="signal" aria-hidden="true"></canvas>
+  <!-- 2. Desk: the 3D room -->
+  <canvas id="desk" aria-hidden="true"></canvas>
+
+  <div id="intro" class="layer">
+    <div class="mark">dontcallmejames<span>.dev</span></div>
+    <div class="hello">
+      <p class="kicker">James · incoming transmission</p>
+      <h1><span>Agent</span> <span>wrangler.</span><br><span>Tool</span> <span>maker.</span><br><span>Game</span> <span class="hot">tinkerer.</span></h1>
+    </div>
+    <div class="hud">
+      <div class="dialwrap">
+        <div class="dial" id="dial" role="slider" tabindex="0" aria-label="Tuning dial" aria-valuemin="88" aria-valuemax="107.7" aria-valuenow="88">
+          <div class="dial-ticks"></div><div class="dial-knob"><i class="dial-mark"></i></div>
+        </div>
+        <span class="dial-hint" id="dialhint">turn for sound</span>
+      </div>
+      <div class="hud-read" aria-hidden="true">
+        <div class="hud-row"><span id="freq">88.0</span><small>MHz</small><span class="lockstate" id="lock">scanning</span></div>
+        <div class="meter"><i id="meterbar"></i></div>
+      </div>
+    </div>
+    <button class="enter" id="enter"><span class="line"></span><span>scroll or turn the dial</span></button>
+  </div>
+
+  <div id="deskui" class="layer" hidden>
+    <div class="mark">dontcallmejames<span>.dev</span></div>
+    <div id="tip" role="status"></div>
+    <div class="hint" id="deskhint">click the monitor to boot</div>
+    <nav id="deskkeys" aria-label="Things on the desk"></nav>
+  </div>
+
+  <div id="os" hidden></div>
+  <div id="crtfx"></div>
+  <div id="loadmsg" role="status"></div>
+
+  <nav class="corner">
+    <button id="skip">skip to desktop</button>
+    <button id="listbtn">plain list</button>
+    <button id="soundbtn" aria-pressed="true">sound: on</button>
+  </nav>
+
+  <div id="list" hidden></div>
+
+  <!--noscript-list-->
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

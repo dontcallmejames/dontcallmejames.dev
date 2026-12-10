@@ -1,41 +1,27 @@
 {
-  "name": "dontcallmejames.dev",
-  "version": "1.0.0",
+  "name": "dcmj-site-v2",
   "private": true,
+  "version": "0.0.1",
   "type": "module",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
-    "dev": "astro dev",
-    "check": "astro check",
-    "build": "astro build",
-    "build:preview": "astro build --base /dontcallmejames.dev/ --outDir dist-preview",
-    "preview": "astro preview",
-    "fetch-media": "node scripts/fetch-media.mjs",
-    "test:links": "node scripts/check-links.mjs dist && node scripts/check-links.mjs dist-preview --base /dontcallmejames.dev/",
-    "test:privacy": "node scripts/check-privacy.mjs",
-    "test:antislop": "node scripts/check-antislop.mjs",
-    "test:shader": "node scripts/check-shader.mjs",
-    "test:budget": "node scripts/check-budget.mjs",
-    "test:lighthouse": "node scripts/lighthouse.mjs",
-    "test:e2e": "playwright test",
-    "test:nojs": "playwright test tests/nojs.spec.ts",
-    "test:tuner": "playwright test tests/tuner.spec.ts --grep-invert @reduced",
-    "test:reduced": "playwright test tests/tuner.spec.ts tests/rain.spec.ts --grep @reduced",
-    "test:rain": "playwright test tests/rain.spec.ts --grep-invert @reduced",
-    "test:a11y": "playwright test tests/a11y.spec.ts",
-    "test:reflow": "playwright test tests/reflow.spec.ts",
-    "test:fonts": "playwright test tests/screens.spec.ts --grep @fonts",
-    "test:screens": "playwright test tests/screens.spec.ts --grep-invert @fonts",
-    "verify": "npm ci && git diff --exit-code package-lock.json && npm run check && npm run build && npm run build:preview && npm run test:links && npm run test:privacy && npm run test:nojs && npm run test:tuner && npm run test:reduced && npm run test:rain && npm run test:a11y && npm run test:reflow && npm run test:shader && npm run test:budget && npm run test:fonts && npm run test:antislop && npm run test:screens"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "model": "node scripts/optimize-model.mjs blender/export/desk.glb src/assets/desk.glb"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/bungee": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/tilt-warp": "^5.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "@astrojs/check": "0.9.12",
-    "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.2",
-    "astro": "7.4.14",
-    "lighthouse": "13.7.0",
-    "typescript": "6.0.3"
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.2"
   }
 }

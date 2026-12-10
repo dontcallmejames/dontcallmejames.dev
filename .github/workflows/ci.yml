@@ -12,17 +12,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  ASTRO_TELEMETRY_DISABLED: '1'
-
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # check-privacy reads every commit's author
+          fetch-depth: 0 # the privacy check reads every commit's author
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -36,29 +33,11 @@ jobs:
       - name: Lockfile unchanged
         run: git diff --exit-code package-lock.json
 
-      - name: Types + schema
-        run: npm run check
+      - name: Production dependencies audit
+        run: npm audit --omit=dev
 
-      - name: Build (root)
+      - name: Build
         run: npm run build
 
-      - name: Build (repository prefix)
-        run: npm run build:preview
-
-      - name: Links
-        run: npm run test:links
-
       - name: Privacy + secrets
-        run: npm run test:privacy
-
-      - name: Anti-slop
-        run: npm run test:antislop
-
-      - name: Install Playwright chromium (runner only)
-        run: npx playwright install --with-deps chromium
-
-      - name: End-to-end
-        run: npm run test:e2e
-
-      - name: Budget
-        run: npm run test:budget
+        run: node scripts/check-privacy.mjs

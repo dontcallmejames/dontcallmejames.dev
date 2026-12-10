@@ -1,58 +1,52 @@
 # dontcallmejames.dev
 
-The source of my portfolio site. It is a static [Astro](https://astro.build) site with no UI framework and no runtime dependencies.
+James's personal site: tune in to a signal, land at a late-night desk where every object is a project, then boot **DCMJ OS** on the CRT. Phones skip the 3D room and go straight from the intro to the OS; there is also a plain list (`/#list`) and a no-JavaScript fallback.
 
-The home page is a tuner: a dial with six stations, one per featured project. Turn it, or use the arrow keys, and the page switches project. Without JavaScript the same six projects are a plain list with working links. One station runs the real Digital Rain shader from another of my repos, but only after you press "Try Digital Rain". Nothing loads until then. Each featured project also has its own page under `/projects/<slug>/`, and `/projects/` lists everything, including private work (text only).
+Plain JavaScript + [Vite](https://vitejs.dev) + [three.js](https://threejs.org). No framework, no trackers, no third-party requests.
 
-## Requirements
+## Run it
 
-- Node 24 or newer (`.nvmrc` says 24)
-- npm
-- For the browser tests: Microsoft Edge installed locally. CI uses Playwright's bundled Chromium. Never run `npx playwright install` locally.
-
-## Local development
+Node version: see `.nvmrc`.
 
 ```sh
 npm ci
-npm run dev        # dev server on http://localhost:4321
-npm run build      # production build into dist/
-npm run preview    # serve dist/ locally
+npm run dev       # http://localhost:5173
+npm run build     # -> dist/
+npm run preview   # serve dist/
 ```
 
-Project copy lives in `src/content/projects/*.md`. The frontmatter schema is in `src/content.config.ts`, and the entries are read through `src/lib/projects.ts`. Images go in `src/assets/projects/<slug>/`, and `scripts/fetch-media.mjs` downloads the pinned ones and records their hashes in `scripts/media-manifest.json`. Every internal link goes through `withBase()` in `src/lib/url.ts`.
+`?phone` forces the phone experience on a desktop browser.
 
-## Checks
+## Layout
+
+| Path | What |
+|---|---|
+| `src/main.js` | the three acts and the transitions between them |
+| `src/signal.js` | the intro's tunnel shader; `src/main.js` drives it from scroll or the tuning dial |
+| `src/desk.js`, `src/ambient.js` | the 3D room: loads the baked model, picking, steam/dust, the CRT screen |
+| `src/os.js`, `src/icons.js`, `src/rain.js` | DCMJ OS: windows, menus, pixel icons, the live Digital Rain shader |
+| `src/sound.js` | every sound, synthesised with Web Audio (no audio files) |
+| `src/projects.js` | the project list: edit this to change what the site shows |
+| `blender/` | the scripts that generate the room |
+| `scripts/` | model compression and the privacy check |
+
+## Changing the 3D room
+
+The room is generated from code; there is no hand-edited `.blend` in the repo.
 
 ```sh
-npm run verify
+# 1. build + bake (Blender 5.1; --hq bakes at full quality, ~2-3 min on a recent GPU)
+blender --background --factory-startup --python blender/build_desk.py -- blender/export/desk.glb blender/desk.blend --bake --hq
+# 2. compress for the web (WebP textures + meshopt geometry) into src/assets/desk.glb
+npm run model
 ```
 
-`verify` runs these in order and stops at the first failure:
-
-1. `npm ci`, then confirm `package-lock.json` did not change
-2. `npm run check` (`astro check`: types and content schema)
-3. `npm run build` and `npm run build:preview` (the preview build uses the base path `/dontcallmejames.dev/` to prove links are base-aware)
-4. `npm run test:links` on both builds
-5. `npm run test:privacy` (no email addresses, local paths, internal names or private links in files or built output; one commit identity)
-6. `npm run test:nojs`, `test:tuner`, `test:reduced` and `test:rain` (Playwright: no-JavaScript path, keyboard and touch tuner, reduced motion, shader gating and fallback)
-7. `npm run test:a11y` (axe, WCAG 2.2 AA) and `npm run test:reflow` (320 px width and 200% text zoom, target sizes)
-8. `npm run test:shader` (the shader file hash, and `CREDITS.md` naming its source)
-9. `npm run test:budget` (transfer size on a cold mobile load)
-10. `npm run test:fonts` and `npm run test:antislop`
-11. `npm run test:screens` (writes screenshots to `qa/screens/`)
-
-`npm run test:lighthouse` is separate and not part of `verify`. Logs go to `qa/`, which is gitignored.
-
-Playwright serves the built site with `npm run preview` on port 4321. Don't run two test commands at once, because they will fight over that port.
+`npm run model` refuses to write the file if any object moved or lost geometry: anything the site animates (`pick_*`, `anim_*`, the d20, clock hands) is kept at full precision. `blender/make_keycap_atlas.py` regenerates the keyboard legends; it expects Arial Bold at `C:/Windows/Fonts/arialbd.ttf`, so adjust the path on other systems.
 
 ## Deploy
 
-Pushes to `main` deploy to GitHub Pages through `.github/workflows/deploy.yml`, which builds with the official Astro action and publishes with `actions/deploy-pages`. Pull requests and pushes also run `.github/workflows/ci.yml`.
+Pushing `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`. The custom domain is set in the repository's Pages settings. `ci.yml` builds the site and runs `node scripts/check-privacy.mjs`.
 
-- Production builds use `site: https://dontcallmejames.dev` and base `/`.
-- To build for a repository-prefixed address instead, set `BASE`, for example `BASE=/dontcallmejames.dev/ npm run build`. A root-based production build will not render assets correctly at a prefixed address, which is why the preview build exists.
-- The custom domain is configured in the repository's Pages settings and at the DNS provider, not in this repo.
+## Credits
 
-## Licence and credits
-
-The site's code is MIT, see `LICENSE`. Fonts, the shader and every image are credited with their sources and licences in `CREDITS.md`.
+See `CREDITS.md`. Code is MIT (`LICENSE`).

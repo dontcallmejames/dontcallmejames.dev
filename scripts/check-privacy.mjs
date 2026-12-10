@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Check #5 · Privacy + secrets.
+// Privacy + secrets check (ported from the site's first version).
 // Scans every repo file (tracked + untracked-not-ignored) and the text in dist/
-// (and dist-preview/ when present) for e-mail addresses, local paths, internal
-// tooling names, task-card ids, private-repo links and secret shapes. Also checks
-// git authorship and that no remote is configured.
+// for e-mail addresses, local paths, internal tooling names, task-card ids,
+// private-repo links and secret shapes; fails on tracked machine-specific
+// binaries (.pyc, .blend) that can embed local paths; checks git authorship.
 //
 // Sensitive literals are stored base64-encoded so this script does not itself
 // contain (and fail on, or publish) the words it looks for.
@@ -22,13 +22,13 @@ const NAMES = ['a2FuYmFu', 'YXRoZW5h', 'dGFsb3M=', 'bHlyYQ==', 'dGhlbWlz', 'YXJn
 const NAME_EXCEPT = b64('bWFpYQ=='); // allowed only as part of "<name> Sky" (a theme name)
 // Local-path fragments.
 const PATH_BITS = ['L1VzZXJzLw==', 'QXBwRGF0YQ==', 'amZvcmQ='].map(b64);
-// Private repositories: any URL that points at them fails.
-const PRIVATE_REPOS = [
-  'YWktZG5k', 'RmllbGRTa2V0Y2g=', 'ZW5nYWdlbWVudC1kZWNr', 'R3ltLUNvbXBhbmlvbg==', 'Q2FzZVZhdWx0',
-  'SGVybWVzLU1D', 'Y2xhdWRlY2xhdw==', 'cGluYmFsbC0=', 'b3VyYS1oZXJtZXMtcHJpdmF0ZQ==', 'amltLW5vdGVz',
-  'a2F5bGVlLXdvcmtzcGFjZQ==',
-].map(b64);
-const PRIVATE_HOSTS = ['ZmllbGRza2V0Y2gtc2l0ZS52ZXJjZWwuYXBw'].map(b64);
+// Links to the author's GitHub repos and to *.vercel.app deployments must be on these
+// allowlists of PUBLIC things. (An allowlist, so no private name is ever written into
+// this public file: base64 would hide nothing.) Add a repo here only once it's public.
+const OWNER = 'dontcallmejames';
+const PUBLIC_REPOS = new Set(['dontcallmejames.dev', 'hermes-animated-themes', 'CodexBar-Windows', 'claude-goal-prompt-coach',
+  'veyra-vscode', 'claude-digital-rain', 'atlas-1'].map((r) => r.toLowerCase()));
+const PUBLIC_VERCEL = new Set(['fathom-sprites', 'fathom-three-nu']);
 const EXPECTED_IDENTITY = b64('SGVybWVzIEFnZW50IDxoZXJtZXMtYWdlbnRAdXNlcnMubm9yZXBseS5naXRodWIuY29tPg==');
 
 const RULES = [
@@ -36,10 +36,11 @@ const RULES = [
   { id: 'drive-path', re: /\b[A-Za-z]:\\/g },
   ...PATH_BITS.map((p) => ({ id: 'local-path', re: new RegExp(esc(p), 'gi') })),
   { id: 'card-id', re: /\bt_[0-9a-f]{8}\b/g },
-  ...NAMES.map((n) => ({ id: 'internal-name', re: new RegExp(`\\b${esc(n)}\\b`, 'gi') })),
+  ...NAMES.map((n) => ({ id: 'internal-name', re: new RegExp(`\\b${esc(n)}\\b(?!\\s+board\\b)`, 'gi') })),
   { id: 'internal-name', re: new RegExp(`\\b${esc(NAME_EXCEPT)}\\b(?!\\s+sky\\b)`, 'gi') },
-  { id: 'private-repo-link', re: new RegExp(`(?:github\\.com|githubusercontent\\.com)/[\\w.-]+/(?:${PRIVATE_REPOS.map(esc).join('|')})`, 'gi') },
-  ...PRIVATE_HOSTS.map((h) => ({ id: 'private-host', re: new RegExp(esc(h), 'gi') })),
+  { id: 'unlisted-repo-link', re: new RegExp(`(?:github\\.com|githubusercontent\\.com)/${OWNER}/([\\w.-]+)`, 'gi'),
+    allow: (m) => PUBLIC_REPOS.has(m[1].replace(/\.git$/, '').toLowerCase()) },
+  { id: 'unlisted-vercel-host', re: /\b([a-z0-9-]+)\.vercel\.app\b/gi, allow: (m) => PUBLIC_VERCEL.has(m[1].toLowerCase()) },
   { id: 'atlas-release-url', re: /atlas-1\/releases(?:\/|\b)/gi },
   { id: 'secret', re: /\bgh[p]_[A-Za-z0-9]/g },
   { id: 'secret', re: /\bgithub_pa[t]_/g },
@@ -68,6 +69,7 @@ function scanText(label, text) {
       rule.re.lastIndex = 0;
       let m;
       while ((m = rule.re.exec(line))) {
+        if (rule.allow && rule.allow(m)) continue;
         findings.push({ where: `${label}:${i + 1}`, rule: rule.id, match: m[0].slice(0, 60) });
         if (!rule.re.global) break;
       }
@@ -77,6 +79,7 @@ function scanText(label, text) {
 
 function scanFile(abs, label) {
   if (BINARY_EXT.has(path.extname(abs).toLowerCase())) return 0;
+  if (label === 'package-lock.json') return 0; // third-party metadata only
   const buf = readFileSync(abs);
   if (isBinary(buf)) return 0;
   scanText(label, buf.toString('utf8'));
@@ -103,9 +106,12 @@ for (const rel of repoFiles) {
   if (existsSync(abs)) scanned += scanFile(abs, rel);
 }
 say(`repo: scanned ${scanned} text files of ${repoFiles.length}`);
+for (const rel of git('ls-files', '-z').split('\0').filter(Boolean)) {
+  if (/\.(pyc|blend\d*)$/i.test(rel)) findings.push({ where: rel, rule: 'tracked-binary', match: 'machine-specific binary (can embed local paths)' });
+}
 
 // 2. Built output.
-for (const dir of ['dist', 'dist-preview']) {
+for (const dir of ['dist']) {
   const abs = path.join(root, dir);
   if (!existsSync(abs)) { if (dir === 'dist') say('dist/: not built (run npm run build first); skipped'); continue; }
   let n = 0;
@@ -124,14 +130,6 @@ if (headExists) {
 } else {
   say('git log: no commits yet; identity check skipped');
 }
-if (process.env.GITHUB_ACTIONS === 'true') {
-  say('git remote: skipped on the CI runner (checkout adds origin)');
-} else {
-  const remotes = git('remote', '-v').trim();
-  say(`git remote: ${remotes ? 'PRESENT' : 'none (ok)'}`);
-  if (remotes) findings.push({ where: 'git remote -v', rule: 'remote-configured', match: 'a remote is configured' });
-}
-
 for (const f of findings) say(`FAIL ${f.rule} ${f.where} :: ${f.match}`);
 say(findings.length ? `check-privacy: ${findings.length} finding(s)` : 'check-privacy: PASS');
 

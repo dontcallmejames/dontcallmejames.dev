@@ -1,7 +1,8 @@
-node_modules/
-dist/
-dist-preview/
-.astro/
+node_modules
+dist
+blender/export/
+blender/*.blend1
+__pycache__/
+*.pyc
+blender/*.blend
 qa/
-test-results/
-playwright-report/
