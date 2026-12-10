@@ -11,10 +11,10 @@ export const PALETTE = [
 ];
 export const PALETTE_RGB = PALETTE.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 
-// size of one "pixel" in CSS px: about 450 rows on a desktop, never finer than 2px
-export const ROWS = 450;
+// size of one "pixel" in CSS px: one screen pixel on a desktop (about 900 rows), never finer than 1px
+export const ROWS = 900;
 export function pixelGrid() {
-  const px = Math.max(2, Math.round(Math.min(innerHeight, innerWidth * 1.2) / ROWS));
+  const px = Math.max(1, Math.round(Math.min(innerHeight, innerWidth * 1.2) / ROWS));
   const w = Math.ceil(innerWidth / px), h = Math.ceil(innerHeight / px);
   return { px, w, h };
 }
