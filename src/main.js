@@ -2,7 +2,7 @@ import '@fontsource/tilt-warp';
 import '@fontsource/bungee';
 import '@fontsource/cinzel/700.css';
 import '@fontsource-variable/jetbrains-mono';
-import { createSignal } from './tunnel.js';
+import { createSignal } from './droplets.js';
 import { createOS, renderList } from './os.js';
 import { PROJECTS } from './projects.js';
 import { sound } from './sound.js';
