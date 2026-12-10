@@ -1,25 +1,15 @@
-// Act 0: "Acquiring signal". An ASCII loader in the spirit of Active Theory's:
-// a rotating globe drawn with characters, with a swirl of glyph particles that
-// spirals in from the edges and settles into orbit around it. The counter
-// follows the real download of the 3D room (when there is one). When it locks,
-// the globe and its rings blow outward and the tunnel shows through.
-//
-// Rendering is Canvas2D on a character grid: each frame shades the grid, then
-// draws one string per row per colour (a few hundred fillText calls, not
-// thousands), so it stays light enough to run while the room downloads.
-
-const RAMP = " .'`,:;-~=+*xoO#%@";      // dim → bright, for the globe
-const SLASH = ['-', '\\', '|', '/'];      // particles: drawn along their motion
-const COLORS = [
-  'rgba(93,232,246,.42)',  // 0 globe, dim
-  '#5de8f6',               // 1 globe, lit
-  '#e9fbff',               // 2 highlights
-  '#fb55b1',               // 3 swirl, magenta
-  '#ffc86b',               // 4 swirl, gold
-];
+// Act 0: "Acquiring signal". A pixel-dust globe in the spirit of Active Theory's
+// loader: a rotating sphere made of single pixels, with a swirl of dust that
+// spirals in from the edges and settles into a tilted ring around it. It draws on
+// the same pixel grid and palette as the tunnel (pixel.js), centred on the exact
+// pixel where the tunnel's core sits, so when it locks and blows outward the
+// tunnel opens from the same point. The counter follows the real download of the
+// 3D room where there is one.
+import { PALETTE_RGB, BAYER4, fitCanvas } from './pixel.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const CY = [0.36, 0.91, 0.96], MG = [0.98, 0.33, 0.69], GOLD = [1.0, 0.78, 0.42], INK = [0.95, 0.93, 0.92];
 
 export function runLoader({ progress = () => 0, minMs = 2600, maxMs = 4800 } = {}) {
   const root = document.createElement('div');
@@ -29,34 +19,41 @@ export function runLoader({ progress = () => 0, minMs = 2600, maxMs = 4800 } = {
     <div class="boot-skip">${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} to skip</div>`;
   document.body.appendChild(root);
   const cv = root.querySelector('canvas'), g = cv.getContext('2d');
-  const num = root.querySelector('.boot-n'), label = root.querySelector('.boot-label');
+  const read = root.querySelector('.boot-read'), num = root.querySelector('.boot-n'), label = root.querySelector('.boot-label');
 
-  let W = 0, H = 0, dpr = 1, fs = 12, cw = 7, ch = 14, cols = 0, rows = 0;
-  let bright, cls, zbuf;
+  let G, img, acc, R0;
   const resize = () => {
-    dpr = Math.min(devicePixelRatio || 1, 2);
-    W = innerWidth; H = innerHeight;
-    cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
-    fs = W < 700 ? 10 : 12;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.font = `500 ${fs}px "JetBrains Mono Variable", ui-monospace, monospace`;
-    g.textBaseline = 'top';
-    cw = g.measureText('M').width; ch = Math.round(fs * 1.22);
-    cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
-    bright = new Float32Array(cols * rows); cls = new Uint8Array(cols * rows); zbuf = new Float32Array(cols * rows);
+    G = fitCanvas(cv);
+    img = g.createImageData(G.w, G.h); acc = new Float32Array(G.w * G.h * 3);
+    R0 = Math.min(G.w, G.h) * 0.2;
+    // the readout sits just under the globe, centred on the same column
+    read.style.top = Math.round((G.h / 2 + R0 * 1.55) * G.px + 18) + 'px';
   };
   resize(); addEventListener('resize', resize);
 
-  // the swirl: particles on a tilted disc, starting far out and spiralling in
-  const N = W < 700 ? 900 : 1700;
-  const parts = Array.from({ length: N }, (_, i) => ({
+  // the globe: points spread evenly over a sphere (golden spiral)
+  const NG = 2600, globe = new Float32Array(NG * 3);
+  for (let i = 0; i < NG; i++) {
+    const y = 1 - (2 * (i + 0.5)) / NG, rr = Math.sqrt(1 - y * y), th = i * 2.399963;
+    globe.set([Math.cos(th) * rr, y, Math.sin(th) * rr], i * 3);
+  }
+  // the swirl: dust on a tilted disc, starting far out and spiralling in
+  const ND = 1500;
+  const dust = Array.from({ length: ND }, (_, i) => ({
     a: Math.random() * Math.PI * 2,
-    home: 1.25 + Math.pow(Math.random(), 1.6) * 1.35,   // final orbit, in globe radii
-    far: 3.5 + Math.random() * 5,                         // where it starts
-    y: (Math.random() - 0.5) * 0.12,
-    c: i % 5 === 0 ? 4 : 3,
+    home: 1.3 + Math.pow(Math.random(), 1.7) * 1.2,
+    far: 3 + Math.random() * 5,
+    y: (Math.random() - 0.5) * 0.1,
+    c: i % 6 === 0 ? GOLD : i % 3 === 0 ? INK : MG,
     lag: Math.random() * 0.35,
   }));
+
+  const add = (x, y, c, k) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    if (xi < 0 || yi < 0 || xi >= G.w || yi >= G.h) return;
+    const i = (yi * G.w + xi) * 3;
+    acc[i] += c[0] * k; acc[i + 1] += c[1] * k; acc[i + 2] += c[2] * k;
+  };
 
   const t0 = performance.now();
   let shown = 0, exitAt = 0, skip = false, done, raf = 0;
@@ -67,96 +64,69 @@ export function runLoader({ progress = () => 0, minMs = 2600, maxMs = 4800 } = {
 
   function frame(now) {
     const t = (now - t0) / 1000, ms = now - t0;
-    // ---- progress: real download where there is one, paced so it never
-    // flashes past (minMs) and never holds the visitor hostage (maxMs)
+    // progress: the real download where there is one, paced so it never flashes
+    // past (minMs) and never holds a slow connection hostage (maxMs)
     const target = skip ? 1 : clamp(Math.max(ms / maxMs, Math.min(progress(), ms / minMs)));
     shown += (target - shown) * (skip ? 0.35 : 0.08);
     if (target >= 1 && shown > 0.995) shown = 1;
     num.textContent = String(Math.round(shown * 100)).padStart(3, '0');
     if (shown === 1 && !exitAt) { exitAt = now; label.textContent = 'signal locked'; root.classList.add('locked'); }
-    const e = exitAt ? clamp((now - exitAt) / 900) : 0;        // 0 → 1 during the exit
-    const ex = e * e * e;
+    const e = exitAt ? clamp((now - exitAt) / 900) : 0, ex = e * e * e;
 
-    bright.fill(0); zbuf.fill(-1e9);
-    const cx = W / 2, cy = H * 0.46;
-    const R = Math.min(W, H) * (W < 700 ? 0.3 : 0.2) * (1 + ex * 7);
-    const appear = smooth(0.05, 0.45, shown) * (1 - smooth(0.25, 0.9, e));
+    acc.fill(0);
+    const cx = G.w / 2, cy = G.h / 2;                  // the tunnel's centre, exactly
+    const R = R0 * (1 + ex * 6);
+    const appear = smooth(0.03, 0.4, shown) * (1 - smooth(0.3, 0.95, e));
 
-    // ---- the globe (analytic sphere per cell)
-    const ry = t * 0.55, tilt = 0.42;
-    const cr = Math.cos(ry), sr = Math.sin(ry), ct = Math.cos(tilt), st = Math.sin(tilt);
-    const L = [-0.45, -0.55, 0.7];
-    if (appear > 0.01) {
-      const x0 = Math.max(0, Math.floor((cx - R) / cw)), x1 = Math.min(cols - 1, Math.ceil((cx + R) / cw));
-      const y0 = Math.max(0, Math.floor((cy - R) / ch)), y1 = Math.min(rows - 1, Math.ceil((cy + R) / ch));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const px = ((x + 0.5) * cw - cx) / R, py = ((y + 0.5) * ch - cy) / R, d2 = px * px + py * py;
-        if (d2 >= 1) continue;
-        const pz = Math.sqrt(1 - d2);
-        // undo the tilt then the spin to get the point on the unrotated globe
-        const ty = py * ct - pz * st, tz = py * st + pz * ct;
-        const ox = px * cr + tz * sr, oz = -px * sr + tz * cr;
-        const lon = Math.atan2(oz, ox), lat = Math.asin(clamp(ty, -1, 1));
-        const grid = Math.max(Math.pow(Math.abs(Math.cos(lon * 6)), 26), Math.pow(Math.abs(Math.cos(lat * 5)), 22));
-        // a band of "signal" sweeping round the equator
-        const band = Math.exp(-Math.pow(lat * 3.2, 2)) * (0.5 + 0.5 * Math.sin(lon * 3 - t * 4));
-        const lam = clamp(px * L[0] + py * L[1] + pz * L[2]);
-        const rim = Math.pow(1 - pz, 3);
-        const b = (0.18 + 0.62 * lam) * (0.35 + 0.65 * grid) + band * 0.35 + rim * 0.5;
-        const i = y * cols + x;
-        bright[i] = b * appear; zbuf[i] = pz;
-        cls[i] = b > 0.95 ? 2 : grid > 0.5 || band > 0.6 ? 1 : 0;
-      }
+    // ---- globe
+    const ry = t * 0.5, tilt = 0.4, cr = Math.cos(ry), sr = Math.sin(ry), ct = Math.cos(tilt), st = Math.sin(tilt);
+    if (appear > 0.01) for (let i = 0; i < NG; i++) {
+      const x0 = globe[i * 3], y0 = globe[i * 3 + 1], z0 = globe[i * 3 + 2];
+      const x1 = x0 * cr + z0 * sr, z1 = -x0 * sr + z0 * cr;      // spin
+      const y2 = y0 * ct - z1 * st, z2 = y0 * st + z1 * ct;        // tilt toward the viewer
+      const s = 3.2 / (3.2 - z2);                                   // a touch of perspective
+      const lam = clamp(x1 * -0.4 + y2 * 0.5 + z2 * 0.75);
+      const front = z2 > 0;
+      // a band of signal sweeping round the equator
+      const lon = Math.atan2(z0, x0), band = Math.exp(-Math.pow(y0 * 4, 2)) * (0.5 + 0.5 * Math.sin(lon * 3 - t * 4));
+      const k = (front ? 0.35 + 0.9 * lam : 0.12) * appear;
+      add(cx + x1 * R * s, cy - y2 * R * s, band > 0.55 && front ? MG : CY, k + band * 0.5 * appear);
     }
-
-    // ---- the swirl
-    const pull = smooth(0, 0.7, shown);
-    const disc = 0.38 + 0.08 * Math.sin(t * 0.4);             // the disc's tilt toward the viewer
-    const cd = Math.cos(disc), sd = Math.sin(disc);
-    const f = 3.2;                                            // perspective, in globe radii
-    for (const p of parts) {
+    // ---- dust swirl
+    const pull = smooth(0, 0.7, shown), disc = 0.42 + 0.06 * Math.sin(t * 0.4), cd = Math.cos(disc), sd = Math.sin(disc);
+    const fadeD = 1 - smooth(0.4, 1, e);
+    for (const p of dust) {
       const k = smooth(p.lag, 1, pull);
-      let r = p.far + (p.home - p.far) * k;
-      r *= 1 + ex * 9;
-      p.a += (0.9 / Math.pow(r, 1.15)) * 0.016 * (1 + (1 - k) * 2);
+      const r = (p.far + (p.home - p.far) * k) * (1 + ex * 8);
+      p.a += (0.9 / Math.pow(Math.max(r, 0.5), 1.15)) * 0.016 * (1 + (1 - k) * 2);
       const x3 = Math.cos(p.a) * r, z3 = Math.sin(p.a) * r, y3 = p.y * r;
-      const yy = y3 * cd - z3 * sd, zz = y3 * sd + z3 * cd;  // tilt the disc
-      const s = f / (f - zz * 0.35);
-      const sx = cx + x3 * R * s / (1 + ex * 7), sy = cy + yy * R * s / (1 + ex * 7);
-      const gx = Math.floor(sx / cw), gy = Math.floor(sy / ch);
-      if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
-      const i = gy * cols + gx;
-      // hidden behind the globe?
-      if (zz < 0 && zbuf[i] > -1e8) continue;
-      const vis = (0.45 + 0.55 * k) * (zz > 0 ? 1 : 0.6) * (1 - smooth(0.4, 1, e));
-      if (vis > bright[i] || zz > 0) {
-        bright[i] = Math.max(vis, 0.001);
-        // the char follows the screen direction the particle is moving in
-        const dir = Math.atan2(-Math.cos(p.a) * sd, -Math.sin(p.a));
-        cls[i] = p.c + 10 * ((Math.round(dir / (Math.PI / 4)) % 4 + 4) % 4 + 1);
-      }
+      const yy = y3 * cd - z3 * sd, zz = y3 * sd + z3 * cd;
+      const s = 3.2 / (3.2 - zz * 0.3);
+      const sx = cx + x3 * R0 * s, sy = cy + yy * R0 * s;
+      // behind the globe? hidden
+      if (zz < 0 && appear > 0.2 && Math.hypot(sx - cx, sy - cy) < R) continue;
+      add(sx, sy, p.c, (0.5 + 0.6 * k) * (zz > 0 ? 1 : 0.55) * fadeD);
     }
+    // ---- a faint core glow where the tunnel will open
+    const core = 0.25 + 0.5 * ex;
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = Math.hypot(x, y); if (d < 6.5) add(cx + x, cy + y, MG, core * Math.exp(-d * 0.5) * 0.6); }
 
-    // ---- draw: one string per row per colour
-    g.clearRect(0, 0, W, H);
-    const lines = COLORS.map(() => new Array(cols));
-    for (let y = 0; y < rows; y++) {
-      for (const l of lines) l.fill(' ');
-      let any = false;
-      for (let x = 0; x < cols; x++) {
-        const i = y * cols + x, b = bright[i];
-        if (b <= 0) continue;
-        any = true;
-        const c = cls[i];
-        if (c >= 10) lines[c % 10][x] = SLASH[Math.floor(c / 10) - 1];
-        else lines[c][x] = RAMP[Math.min(RAMP.length - 1, 1 + Math.floor(b * (RAMP.length - 1)))];
+    // ---- dither to the palette
+    const d = img.data, n = PALETTE_RGB.length;
+    for (let y = 0, j = 0; y < G.h; y++) for (let x = 0; x < G.w; x++, j++) {
+      const off = ((BAYER4[(x & 3) + (y & 3) * 4] + 0.5) / 16 - 0.5) * 0.2;
+      let r = 1 - Math.exp(-acc[j * 3] * 1.6) + off, gg = 1 - Math.exp(-acc[j * 3 + 1] * 1.6) + off, b = 1 - Math.exp(-acc[j * 3 + 2] * 1.6) + off;
+      r = 0.03 + r; gg = 0.016 + gg; b = 0.04 + b;
+      let best = 0, bd = 1e9;
+      for (let i = 0; i < n; i++) {
+        const P = PALETTE_RGB[i], dr = r - P[0] / 255, dg = gg - P[1] / 255, db = b - P[2] / 255;
+        const ee = dr * dr * 0.9 + dg * dg * 1.2 + db * db * 0.7;
+        if (ee < bd) { bd = ee; best = i; }
       }
-      if (!any) continue;
-      for (let k = 0; k < COLORS.length; k++) {
-        const s = lines[k].join(''); if (!s.trim()) continue;
-        g.fillStyle = COLORS[k]; g.fillText(s, 0, y * ch);
-      }
+      const P = PALETTE_RGB[best], o = j * 4;
+      d[o] = P[0]; d[o + 1] = P[1]; d[o + 2] = P[2]; d[o + 3] = 255;
     }
+    g.putImageData(img, 0, 0);
     root.style.setProperty('--e', e.toFixed(3));
     if (e >= 1) { finish(); return; }
     raf = requestAnimationFrame(frame);
