@@ -341,7 +341,9 @@ cyl_between('lamp_spring1', J0 + Vector((0.02, 0, 0.06)), J1 + Vector((0.02, 0, 
 cyl('lamp_base_ring', 0.078, 0.004, (0, 0, 0.0235), BRASS, 48, bevel=0.001, parent=lamp)
 shade_dir = Vector((0.25, -0.15, -1)).normalized()
 shade = cyl('lamp_shade', 0.04, 0.12, J2 + shade_dir * 0.06, LAMP, 40, r2=0.085, bevel=0, parent=lamp, cap=False)
-shade.rotation_mode = 'QUATERNION'; shade.rotation_quaternion = Vector((0, 0, -1)).rotation_difference(shade_dir)
+# create_cone puts radius1 (narrow) at local -Z and radius2 (wide) at +Z: aim +Z along
+# shade_dir so the open mouth faces the desk and the narrow end sits at the hinge
+shade.rotation_mode = 'QUATERNION'; shade.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(shade_dir)
 sol = shade.modifiers.new('thick', 'SOLIDIFY'); sol.thickness = 0.003
 for p in shade.data.polygons: p.use_smooth = True
 liner = cyl('lamp_liner', 0.036, 0.105, J2 + shade_dir * 0.065, LINER, 40, r2=0.079, bevel=0, parent=lamp, cap=False)
