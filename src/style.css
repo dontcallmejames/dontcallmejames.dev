@@ -229,3 +229,19 @@ body:has(#crtfx.dead) .corner{display:none}
 .dropdown button:focus-visible{background:#120910;color:#f3ece8;outline:none}
 /* noscript fallback uses the plain-list look */
 noscript .plain{display:block}
+
+/* ---------- Act 0: ASCII loader */
+html.booting #intro *,html.booting #intro{animation-play-state:paused!important}
+html.booting .corner{opacity:0}
+.corner{transition:opacity .6s}
+#boot{position:fixed;inset:0;z-index:200;background:#060308;cursor:pointer;transition:opacity .4s;opacity:calc(1 - var(--e,0) * .6)}
+#boot.gone{opacity:0;pointer-events:none}
+#boot canvas{position:absolute;inset:0;width:100%;height:100%}
+#boot::after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 46%,transparent 40%,rgba(0,0,0,.7))}
+.boot-read{position:absolute;left:50%;top:calc(46% + min(20vw,20vh) + 46px);transform:translateX(-50%);display:flex;align-items:baseline;gap:4px;font-family:var(--pixel);color:#cdbfc7;letter-spacing:.12em;z-index:1;transition:opacity .3s;opacity:calc(1 - var(--e,0) * 3)}
+.boot-n{font-size:28px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.boot-of{font-size:12px;color:var(--dim)}
+.boot-label{white-space:nowrap;margin-left:14px;font-size:11px;text-transform:uppercase;letter-spacing:.24em;color:var(--cy)}
+#boot.locked .boot-label{color:var(--ac)}
+.boot-skip{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);font-family:var(--pixel);font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#6d5c68;z-index:1;opacity:calc(1 - var(--e,0) * 3)}
+@media (max-width:700px){.boot-read{top:calc(46% + 30vw + 30px)}.boot-label{margin-left:10px;letter-spacing:.16em}}

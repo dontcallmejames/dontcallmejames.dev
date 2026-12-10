@@ -6,6 +6,7 @@ import { createSignal } from './signal.js';
 import { createOS, renderList } from './os.js';
 import { PROJECTS } from './projects.js';
 import { sound } from './sound.js';
+import { runLoader } from './loader.js';
 
 const $ = (s) => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -37,6 +38,16 @@ function loadDesk() {
     return desk.ready.then(() => { if (stage === 'intro') desk.pause(); buildDeskKeys(); return desk; });
   });
   return deskLoading;
+}
+// ---------- Act 0: the ASCII loader. On desktop the room starts downloading now
+// and the counter follows it; phones just get the show. The intro's own
+// entrance animations wait (html.booting) until the loader has gone.
+const booted = () => document.documentElement.classList.remove('booting');
+if (reduce || location.hash === '#list') booted();
+else {
+  if (!PHONE) loadDesk();
+  runLoader({ progress: () => (PHONE ? 1 : loadP), minMs: PHONE ? 2200 : 2600 }).catch(() => {}).finally(booted);
+  setTimeout(booted, 9000); // belt and braces: never leave the intro frozen
 }
 if (!PHONE && location.hash !== '#list') {
   const kick = () => { loadDesk(); ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach((ev) => removeEventListener(ev, kick)); };
