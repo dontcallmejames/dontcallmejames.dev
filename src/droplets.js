@@ -13,19 +13,21 @@
 const L = 30;                       // length of the column
 const ease = (t) => t * t * (3 - 2 * t);
 
-// ---- camera keyframes along the scroll: [progress, position, target, roll]
-const KEYS = [
-  [0.00, [0, 0, -2.2], [0, 0, 12], 0.0],
-  [0.30, [2.7, 0.9, 3.0], [0, 0, 10], 0.35],
-  [0.58, [-2.4, -1.1, 7.0], [0, 0, 14], -0.45],
-  [0.82, [0, 0, 9.0], [0, 0, 30], 0.0],
-  [1.00, [0, 0, 17.0], [0, 0, 40], 0.0],
-];
+// ---- the camera: one smooth arc along the scroll. It starts on the axis looking
+// down the column, eases out to the side and sweeps part of the way round so the
+// strands' depth shows, then glides back onto the axis and rushes into the core.
+// One continuous curve (no waypoints), so there are no stops and starts.
 function cameraAt(p) {
-  let i = 0; while (i < KEYS.length - 2 && p > KEYS[i + 1][0]) i++;
-  const a = KEYS[i], b = KEYS[i + 1], t = ease(Math.min(1, Math.max(0, (p - a[0]) / (b[0] - a[0]))));
-  const mix = (u, v) => u.map((x, k) => x + (v[k] - x) * t);
-  return { pos: mix(a[1], b[1]), target: mix(a[2], b[2]), roll: a[3] + (b[3] - a[3]) * t };
+  const s = ease(Math.min(1, p / 0.85));
+  const side = Math.pow(Math.sin(Math.PI * s), 2);         // 0 → 1 → 0
+  const th = 0.7 + s * 1.6;                                  // how far round we sweep
+  const R = 1.35 * side;
+  const z = -2.2 + Math.pow(p, 2.2) * 19;
+  return {
+    pos: [Math.cos(th) * R, Math.sin(th) * R * 0.55, z],
+    target: [0, 0, z + 12 + p * 10],
+    roll: 0.1 * side * Math.sin(th),
+  };
 }
 
 // ---- tiny matrix helpers (column-major, like GL)
@@ -72,7 +74,9 @@ in vec4 a;      // angle, radius, z0, seed
 in vec4 b;      // size, stretch, kind (0 strand, 1 shell, 2 dust), strand index
 uniform mat4 uView, uProj; uniform vec2 uRes;
 uniform float uTime, uFlow, uSpin, uGlow;
+uniform vec3 uCoreW;
 out vec3 vCol; out float vFog, vStretch, vAng, vSize, vSeed, vBlur;
+out vec3 vToCore; out float vCoreFall;
 void main(){
   float s = a.w;
   float z = mod(a.z - uFlow, ${L}.0);
@@ -83,6 +87,10 @@ void main(){
   // each droplet's own drift
   w += vec3(sin(uTime*(0.9 + fract(s*13.0)) + s*20.0), cos(uTime*(0.8 + fract(s*17.0)) + s*31.0), sin(uTime*0.6 + s*50.0)) * 0.035 * (b.z > 1.5 ? 2.0 : 1.0);
   vec4 v = uView * vec4(w, 1.0);
+  // direction to the core's light, in view space, and how strongly it reaches us
+  vec3 cv = (uView * vec4(uCoreW, 1.0)).xyz;
+  vToCore = normalize(cv - v.xyz);
+  vCoreFall = 1.0 / (1.0 + 0.012*dot(cv - v.xyz, cv - v.xyz));
   gl_Position = -v.z > 0.05 ? uProj * v : vec4(2.0, 2.0, 2.0, 1.0);
   float px = b.x * uProj[1][1] / max(-v.z, 0.05) * uRes.y * 0.5;     // radius in pixels
   // depth of field: droplets right in front of the lens swell into soft discs
@@ -94,17 +102,25 @@ void main(){
   vec3 c = k < 0.42 ? vec3(0.36, 0.91, 0.96) : k < 0.64 ? vec3(0.98, 0.33, 0.69)
          : k < 0.8 ? vec3(0.69, 0.97, 0.30) : k < 0.93 ? vec3(1.0, 0.78, 0.42) : vec3(0.62, 0.45, 1.0);
   // muted, like light through coloured glass; a few stay bright as pinpricks
-  float pin = step(0.965, fract(s*23.0));
-  c = mix(mix(c, vec3(dot(c, vec3(0.33))), 0.38) * 0.8, mix(c, vec3(1.0), 0.5) * 1.6, pin);
+  float pin = step(0.985, fract(s*23.0));
+  c = mix(mix(c, vec3(dot(c, vec3(0.33))), 0.62) * 0.72, mix(c, vec3(1.0), 0.6) * 1.3, pin);
   vCol = b.z > 1.5 ? vec3(0.7, 0.72, 0.85) : c;
   vFog = smoothstep(${L}.0 * 1.05, 3.0, -v.z) * smoothstep(0.05, 0.6, -v.z);
-  vStretch = b.y; vAng = s*6.283 + uTime*0.3*(fract(s*19.0) - 0.5); vSeed = s;
+  vStretch = b.y; vSeed = s;
+  // stretched droplets line up with the way they're travelling (down the column)
+  vec3 ax = mat3(uView) * vec3(0.0, 0.0, 1.0);
+  vec2 axs = ax.xy * (-v.z) - v.xy * ax.z;            // screen direction of the axis here
+  vAng = length(axs) > 1e-4 ? atan(axs.y, axs.x) : 0.0;
 }`;
 
 const DROP_FRAG = `#version 300 es
 precision highp float;
 uniform float uGlow;
+uniform vec2 uRes, uCore; uniform float uProg;
+uniform vec3 uKeyV;            // the key light's direction, in view space
+uniform mat3 uViewToWorld;
 in vec3 vCol; in float vFog, vStretch, vAng, vSize, vSeed, vBlur;
+in vec3 vToCore; in float vCoreFall;
 out vec4 o;
 void main(){
   vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y;
@@ -114,23 +130,42 @@ void main(){
     o = vec4(vCol * g * 0.1 * vFog * (1.0 - vBlur) * smoothstep(2.0, 8.0, vSize), 1.0);
     return;
   }
-  // a slightly stretched droplet, turned to its own angle
-  float c = cos(vAng), s = sin(vAng);
-  vec2 e = mat2(c, -s, s, c) * q;
-  e.x *= vStretch;
+  // the droplet's outline: a circle, or an ellipse stretched along its travel
+  float c = cos(vAng), sn = sin(vAng);
+  vec2 e = vec2(c*q.x + sn*q.y, -sn*q.x + c*q.y);      // into the stretch frame
+  e.y *= vStretch;
   float r2 = dot(e, e);
   if (r2 > 1.0) discard;
-  vec3 n = vec3(e, sqrt(1.0 - r2));
-  vec3 Ld = normalize(vec3(-0.5, 0.6, 0.65));
-  float diff = max(dot(n, Ld), 0.0);
-  float spec = pow(max(dot(n, normalize(Ld + vec3(0, 0, 1))), 0.0), 60.0);
-  float rim = pow(1.0 - n.z, 2.5);
-  // glassy: dark tinted core, light wrapping round, a bright rim and a hot highlight
-  vec3 col = vCol * (0.12 + 0.55*diff);
-  col += mix(vCol, vec3(1.0), 0.3) * rim * 0.9;
-  col += vec3(1.0, 0.97, 0.95) * spec * 1.6;
-  // the light that passes through collects on the far side, like a lens
-  col += vCol * pow(max(dot(n, -Ld), 0.0), 3.0) * 0.35;
+  // the true surface normal, in view space (x right, y up, z toward the camera).
+  // Lights and reflections are fixed in the world, so as a droplet moves the
+  // highlight slides across it instead of travelling with it.
+  vec2 g = vec2(e.x, e.y * vStretch);
+  vec3 n = normalize(vec3(c*g.x - sn*g.y, sn*g.x + c*g.y, sqrt(1.0 - r2)));
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vec3 K = normalize(uKeyV), C = normalize(vToCore);
+  float diff = max(dot(n, K), 0.0) * 0.55 + max(dot(n, C), 0.0) * 0.6 * vCoreFall;
+  float specK = pow(max(dot(n, normalize(K + V)), 0.0), 90.0);
+  float specC = pow(max(dot(n, normalize(C + V)), 0.0), 140.0) * vCoreFall;
+  float fres = pow(1.0 - max(n.z, 0.0), 3.0);
+  // reflection of the surroundings, looked up in world space: a magenta glow
+  // where the core is, a faint cool sky above, darkness below
+  vec3 rw = uViewToWorld * reflect(-V, n);
+  vec3 env = vec3(0.98, 0.33, 0.69) * pow(max(rw.z, 0.0), 6.0) * 0.9
+           + vec3(0.35, 0.45, 0.6) * smoothstep(-0.2, 0.9, rw.y) * 0.22
+           + vec3(0.05, 0.03, 0.07);
+  vec3 col = vCol * (0.06 + diff*0.8);                  // glassy: a dark tinted body
+  col += env * (0.25 + 0.75*fres);                      // reflections, strongest at grazing angles
+  col += vec3(1.0, 0.97, 0.94) * specK * 1.3 + vec3(1.0, 0.6, 0.85) * specC * 1.6;
+  // transmission: the glow behind the droplet shows through it, bent by the glass
+  // (a droplet is a little lens, so the background is shifted and flipped)
+  vec2 bp = (gl_FragCoord.xy - n.xy * vSize * 1.6 - 0.5*uRes) / uRes.y;
+  float br = length(bp - (uCore - 0.5*uRes) / uRes.y);
+  vec3 behind = vec3(0.98, 0.33, 0.69) * exp(-br*br*60.0) * (0.2 + 1.0*uProg)
+              + vec3(1.0, 0.93, 0.96) * exp(-br*br*1500.0) * (0.3 + 1.4*uProg)
+              + vec3(0.32, 0.08, 0.42) * exp(-br*2.6) * 0.5;
+  col += behind * mix(vec3(1.0), vCol*1.6, 0.4) * (1.0 - fres) * 0.85;
+  // light passing through the glass gathers on the side away from the light
+  col += vCol * pow(max(dot(n, -C), 0.0), 4.0) * 0.4 * vCoreFall;
   col = mix(vec3(0.07, 0.03, 0.11), col, vFog);
   // out-of-focus droplets: a flat, soft, see-through disc with a brighter rim (bokeh)
   vec3 bok = vCol * (0.35 + 0.5*smoothstep(0.55, 1.0, r2));
@@ -232,7 +267,7 @@ export function createSignal(canvas) {
     if (!REDUCE) {
       const warp = Math.pow(Math.max(0, (state.prog - 0.75) / 0.25), 2);
       flow += dt * (0.45 + warp * 22) + Math.abs(dp) * 3;      // the column streams toward you
-      spin += dt * 0.1 + dp * 5.5;                              // and twists as you scroll
+      spin += dt * 0.08 + dp * 1.2;                             // and turns a little as you scroll
       mouse[0] += (mouseT[0] - mouse[0]) * Math.min(1, dt * 3);
       mouse[1] += (mouseT[1] - mouse[1]) * Math.min(1, dt * 3);
     }
@@ -260,6 +295,13 @@ export function createSignal(canvas) {
     gl.uniformMatrix4fv(u('uView'), false, view); gl.uniformMatrix4fv(u('uProj'), false, proj);
     gl.uniform2f(u('uRes'), W, H); gl.uniform1f(u('uTime'), time);
     gl.uniform1f(u('uFlow'), flow); gl.uniform1f(u('uSpin'), spin);
+    gl.uniform3f(u('uCoreW'), 0, 0, L * 0.98);
+    gl.uniform2f(u('uCore'), core[0], core[1]); gl.uniform1f(u('uProg'), state.prog);
+    // key light from above and slightly toward the core, fixed in the world
+    const kw = norm([-0.25, 1.0, 0.35]);
+    gl.uniform3f(u('uKeyV'), view[0] * kw[0] + view[4] * kw[1] + view[8] * kw[2], view[1] * kw[0] + view[5] * kw[1] + view[9] * kw[2], view[2] * kw[0] + view[6] * kw[1] + view[10] * kw[2]);
+    // view → world rotation is the transpose of the view's rotation
+    gl.uniformMatrix3fv(u('uViewToWorld'), false, new Float32Array([view[0], view[4], view[8], view[1], view[5], view[9], view[2], view[6], view[10]]));
     gl.bindVertexArray(vao);
     gl.colorMask(true, true, true, false);           // the canvas stays opaque; only the iris cuts it
     // solid droplets: depth tested, edges antialiased through alpha-to-coverage
